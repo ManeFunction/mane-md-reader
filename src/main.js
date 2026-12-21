@@ -304,7 +304,7 @@ function chooseTheme(value) {
 }
 
 /** A button with a list under it: no OS popup, so it looks the same everywhere and scrolls only past 10 items. */
-function createDropdown(root, onChoose) {
+function createDropdown(root, onChoose, onOpen = () => {}) {
   const button = root.querySelector(".dropdown-button");
   const label = root.querySelector(".dropdown-label");
   const menu = root.querySelector(".dropdown-menu");
@@ -312,6 +312,7 @@ function createDropdown(root, onChoose) {
   let items = [];
   let selected = "";
   let active = -1; // index into items, for the keyboard
+  let subActive = -1; // the same inside the active item's submenu
 
   const choosable = () => items.map((item, i) => (item ? i : -1)).filter((i) => i >= 0);
 
@@ -326,25 +327,64 @@ function createDropdown(root, onChoose) {
         }
         li.className = "dropdown-item";
         li.setAttribute("role", isPicker ? "option" : "menuitem");
-        li.textContent = item.label;
-        if (item.hint) {
-          const hint = document.createElement("span");
-          hint.className = "dropdown-hint";
-          hint.textContent = item.hint;
-          li.append(hint);
-        }
+        fillItem(li, item);
+        if (item.items) li.append(renderSubmenu(item.items));
         if (item.title) li.title = item.title;
         if (isPicker) li.setAttribute("aria-selected", String(item.value === selected));
         li.classList.toggle("is-active", i === active);
         li.addEventListener("mousemove", () => setActive(i));
-        li.addEventListener("click", () => choose(i));
+        li.addEventListener("click", () => {
+          if (!item.items) choose(item);
+        });
         return li;
       })
     );
   }
 
+  function fillItem(li, item) {
+    const name = document.createElement("span");
+    name.className = "dropdown-name";
+    name.textContent = item.label;
+    li.append(name);
+    const hintText = item.items ? "▸" : item.hint;
+    if (!hintText) return;
+    const hint = document.createElement("span");
+    hint.className = "dropdown-hint";
+    hint.textContent = hintText;
+    li.append(hint);
+  }
+
+  /** Shown by CSS while its item is active. */
+  function renderSubmenu(list) {
+    const ul = document.createElement("ul");
+    ul.className = "dropdown-menu dropdown-submenu";
+    ul.setAttribute("role", "menu");
+    list.forEach((item, k) => {
+      const li = document.createElement("li");
+      li.className = "dropdown-item";
+      li.setAttribute("role", "menuitem");
+      li.setAttribute("aria-disabled", String(Boolean(item.disabled)));
+      fillItem(li, item);
+      if (item.title) li.title = item.title;
+      li.classList.toggle("is-active", k === subActive);
+      li.addEventListener("mousemove", () => setSubActive(k));
+      li.addEventListener("click", () => choose(item));
+      ul.append(li);
+    });
+    return ul;
+  }
+
+  const submenu = () => (items[active] && items[active].items) || null;
+
+  function setSubActive(k) {
+    subActive = k;
+    const ul = menu.children[active] && menu.children[active].querySelector(".dropdown-submenu");
+    if (ul) [...ul.children].forEach((li, j) => li.classList.toggle("is-active", j === k));
+  }
+
   function setActive(i) {
     if (i === active) return;
+    setSubActive(-1);
     active = i;
     [...menu.children].forEach((li, j) => li.classList.toggle("is-active", j === i));
     if (menu.children[i]) menu.children[i].scrollIntoView({ block: "nearest" });
@@ -352,6 +392,7 @@ function createDropdown(root, onChoose) {
 
   function open() {
     if (!menu.hidden) return;
+    onOpen();
     render();
     menu.hidden = false;
     button.setAttribute("aria-expanded", "true");
@@ -363,16 +404,22 @@ function createDropdown(root, onChoose) {
     menu.hidden = true;
     button.setAttribute("aria-expanded", "false");
     active = -1;
+    subActive = -1;
   }
 
-  function choose(i) {
-    const item = items[i];
+  function choose(item) {
+    if (item.disabled) return;
     close();
     button.focus();
-    if (item) onChoose(item.value);
+    onChoose(item.value);
   }
 
   function move(step) {
+    if (subActive >= 0) {
+      const count = submenu().length;
+      setSubActive((subActive + step + count) % count);
+      return;
+    }
     const list = choosable();
     if (!list.length) return;
     const at = list.indexOf(active);
@@ -388,7 +435,15 @@ function createDropdown(root, onChoose) {
       else move(e.key === "ArrowDown" ? 1 : -1);
     } else if ((e.key === "Enter" || e.key === " ") && !menu.hidden && active >= 0) {
       e.preventDefault();
-      choose(active);
+      if (!submenu()) choose(items[active]);
+      else if (subActive < 0) setSubActive(0);
+      else choose(submenu()[subActive]);
+    } else if (e.key === "ArrowRight" && !menu.hidden && submenu() && subActive < 0) {
+      e.preventDefault();
+      setSubActive(0);
+    } else if (e.key === "ArrowLeft" && subActive >= 0) {
+      e.preventDefault();
+      setSubActive(-1);
     } else if (e.key === "Escape" || e.key === "Tab") {
       close();
     }
@@ -463,6 +518,31 @@ async function mtimeOf(path) {
   return path ? invoke("file_mtime", { path }).catch(() => null) : null;
 }
 
+/* Recent files: the last 10 opened or saved, newest first. */
+const RECENT_KEY = "mane-md-reader:recent-files";
+const MAX_RECENT = 10;
+
+function recentFiles() {
+  try {
+    const list = JSON.parse(localStorage.getItem(RECENT_KEY) || "[]");
+    return Array.isArray(list) ? list.filter((p) => typeof p === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function rememberRecent(path) {
+  const list = [path, ...recentFiles().filter((p) => p !== path)].slice(0, MAX_RECENT);
+  localStorage.setItem(RECENT_KEY, JSON.stringify(list));
+}
+
+/** Drops files that were moved or deleted. */
+async function pruneRecent() {
+  const checked = await Promise.all(recentFiles().map(async (p) => [p, await mtimeOf(p)]));
+  const gone = new Set(checked.filter(([, mtime]) => mtime === null).map(([p]) => p));
+  if (gone.size) localStorage.setItem(RECENT_KEY, JSON.stringify(recentFiles().filter((p) => !gone.has(p))));
+}
+
 /** Shows a document; the undo history starts over. */
 async function setDocument(path, content) {
   state.path = path;
@@ -470,6 +550,7 @@ async function setDocument(path, content) {
   state.mtime = await mtimeOf(path);
   state.diskText = null;
   state.previewLine = null;
+  if (path) rememberRecent(path);
   els.banner.hidden = true;
   view.setState(editorState(content));
   updateTitle();
@@ -511,6 +592,7 @@ async function save(saveAs = false) {
     return false;
   }
   const moved = path !== state.path;
+  rememberRecent(path);
   state.path = path;
   state.saved = content;
   state.mtime = await mtimeOf(path);
@@ -589,15 +671,34 @@ document.addEventListener("click", (e) => {
 });
 
 const MOD = navigator.userAgent.includes("Mac") ? "Cmd" : "Ctrl";
-createDropdown(els.fileMenu, (action) => {
-  Promise.resolve(actions[action]()).catch(showError);
-}).setItems([
-  { label: "New", value: "new", hint: `${MOD}+N` },
-  { label: "Open", value: "open", hint: `${MOD}+O` },
-  null,
-  { label: "Save", value: "save", hint: `${MOD}+S` },
-  { label: "Save as", value: "save-as", hint: `${MOD}+Shift+S` },
-]);
+/* Values: a name from `actions`, or { path } for a recent file. */
+const fileMenu = createDropdown(
+  els.fileMenu,
+  (value) => {
+    Promise.resolve(value.path ? openPath(value.path) : actions[value]()).catch(showError);
+  },
+  () => {
+    fillFileMenu();
+    pruneRecent().then(fillFileMenu).catch(showError);
+  }
+);
+
+function fillFileMenu() {
+  const recent = recentFiles().map((path) => ({
+    label: fileName(path),
+    hint: fileName(dirOf(path)), // tells apart files with the same name
+    title: path,
+    value: { path },
+  }));
+  fileMenu.setItems([
+    { label: "New", value: "new", hint: `${MOD}+N` },
+    { label: "Open", value: "open", hint: `${MOD}+O` },
+    { label: "Recent", items: recent.length ? recent : [{ label: "No recent files", disabled: true }] },
+    null,
+    { label: "Save", value: "save", hint: `${MOD}+S` },
+    { label: "Save as", value: "save-as", hint: `${MOD}+Shift+S` },
+  ]);
+}
 
 function runShortcut(key, shift) {
   const run = { s: shift ? actions["save-as"] : actions.save, o: actions.open, n: actions.new, r: refreshPreview }[key];

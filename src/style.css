@@ -105,9 +105,15 @@ button:hover { border-color: var(--accent); }
 }
 .dropdown-item.is-active { background: var(--line); }
 .dropdown-item[aria-selected="true"] { color: var(--accent); }
-.dropdown-hint { float: right; margin-left: 24px; color: var(--dim); }
+.dropdown-item { display: flex; }
+.dropdown-name { flex: 1 0 auto; max-width: 36ch; overflow: hidden; text-overflow: ellipsis; }
+.dropdown-hint { margin-left: 24px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; }
+.dropdown-item[aria-disabled="true"] { color: var(--dim); cursor: default; }
 .file-menu .dropdown-button { min-width: 0; }
-.file-menu .dropdown-menu { left: 0; right: auto; min-width: 200px; }
+.file-menu .dropdown-menu { left: 0; right: auto; min-width: 200px; overflow: visible; }
+.file-menu .dropdown-item:has(> .dropdown-submenu) { position: relative; overflow: visible; }
+.file-menu .dropdown-submenu { display: none; top: -5px; left: 100%; max-width: 64ch; }
+.file-menu .dropdown-item.is-active > .dropdown-submenu { display: block; }
 .dropdown-sep { height: 1px; margin: 4px 0; background: var(--line); }
 .status { color: var(--dim); min-width: 8ch; text-align: right; }
 .status.is-error { color: #e06c75; }

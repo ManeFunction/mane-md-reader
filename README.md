@@ -18,6 +18,7 @@ macOS, WebView2 on Windows) and ships no browser of its own.
 - Notices changes made by other programs: reloads the file when you have no unsaved edits, otherwise asks.
 - Asks before closing or opening another file with unsaved changes. Saves write a temporary file, then replace the
   original.
+- **File → Recent** lists the last 10 files; ones that were moved or deleted drop off the list.
 - Drag a file onto the window to open it, or pass it on the command line: `mane-md-reader notes.mane.md`.
 
 | Shortcut | Action |
