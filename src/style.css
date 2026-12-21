@@ -1,0 +1,154 @@
+:root {
+  --bg: #1e2127;
+  --bar: #16181d;
+  --line: #2c313a;
+  --text: #c8ccd4;
+  --dim: #7f8491;
+  --accent: #61afef;
+  --warn: #e5c07b;
+  color-scheme: dark;
+  font: 13px/1.4 system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Three columns: the middle one, the layout switch, stays centered in the window. */
+.toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 6px 10px;
+  background: var(--bar);
+  border-bottom: 1px solid var(--line);
+  user-select: none;
+}
+
+button {
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 3px 10px;
+  cursor: pointer;
+}
+button:hover { border-color: var(--accent); }
+
+.file {
+  margin-left: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.file.is-dirty::after { content: " •"; color: var(--warn); }
+
+.toolbar-side { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.toolbar-side.is-end { justify-content: flex-end; }
+
+/* Layout switch: [ edit | both | view ] */
+.mode { display: flex; }
+.mode button { border-radius: 0; margin-left: -1px; color: var(--dim); }
+.mode button:first-child { border-radius: 4px 0 0 4px; margin-left: 0; }
+.mode button:last-child { border-radius: 0 4px 4px 0; }
+.mode button:hover { position: relative; }
+.mode button[aria-checked="true"] { color: var(--accent); background: var(--line); }
+.theme { color: var(--dim); display: flex; align-items: center; gap: 6px; }
+
+/* Theme picker: our own list instead of <select>, whose popup is drawn by the OS
+   (on Linux GTK adds a scrollbar even for three items). Scrolls past 10 items. */
+.dropdown { position: relative; }
+.dropdown-button { display: flex; align-items: center; gap: 8px; min-width: 16ch; max-width: 28ch; }
+.dropdown-label { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dropdown-arrow { color: var(--dim); font-size: 10px; }
+.dropdown-menu {
+  --item: 26px;
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 10;
+  min-width: 100%;
+  max-width: 50ch;
+  max-height: calc(10 * var(--item) + 8px);
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+  background: var(--bar);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.45);
+}
+.dropdown-menu[hidden] { display: none; }
+.dropdown-item {
+  height: var(--item);
+  line-height: var(--item);
+  padding: 0 12px;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.dropdown-item.is-active { background: var(--line); }
+.dropdown-item[aria-selected="true"] { color: var(--accent); }
+.dropdown-hint { float: right; margin-left: 24px; color: var(--dim); }
+.file-menu .dropdown-button { min-width: 0; }
+.file-menu .dropdown-menu { left: 0; right: auto; min-width: 200px; }
+.dropdown-sep { height: 1px; margin: 4px 0; background: var(--line); }
+.status { color: var(--dim); min-width: 8ch; text-align: right; }
+.status.is-error { color: #e06c75; }
+
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: #3b3222;
+  color: var(--warn);
+  border-bottom: 1px solid var(--line);
+}
+.banner[hidden] { display: none; }
+
+.panes {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: var(--split, 50%) 5px 1fr;
+}
+
+.panes.mode-edit, .panes.mode-view { grid-template-columns: 1fr; }
+.panes.mode-edit .divider, .panes.mode-edit .preview,
+.panes.mode-view .divider, .panes.mode-view .editor { display: none; }
+
+.pane { min-width: 0; min-height: 0; overflow: hidden; }
+.editor .cm-editor { height: 100%; }
+.editor .cm-scroller { font-family: ui-monospace, "JetBrains Mono", "Cascadia Code", Menlo, Consolas, monospace; }
+
+.divider {
+  background: var(--line);
+  cursor: col-resize;
+}
+.divider:hover, .panes.is-resizing .divider { background: var(--accent); }
+/* The iframe would swallow mouse moves while the divider is dragged. */
+.panes.is-resizing iframe { pointer-events: none; }
+
+.preview iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}

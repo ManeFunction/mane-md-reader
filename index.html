@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mane MD Reader</title>
+    <link rel="stylesheet" href="/src/style.css" />
+    <script type="module" src="/src/main.js"></script>
+  </head>
+  <body>
+    <header class="toolbar">
+      <div class="toolbar-side">
+      <div class="dropdown file-menu" id="file-menu">
+        <button type="button" class="dropdown-button" aria-haspopup="menu" aria-expanded="false">
+          <span class="dropdown-label">File</span><span class="dropdown-arrow">▾</span>
+        </button>
+        <ul class="dropdown-menu" role="menu" hidden></ul>
+      </div>
+      <span class="file" id="file-name">untitled.mane.md</span>
+      </div>
+      <div class="mode" id="mode" role="radiogroup" aria-label="Layout">
+        <button type="button" role="radio" data-mode="edit" aria-checked="false" title="Editor only">edit</button>
+        <button type="button" role="radio" data-mode="both" aria-checked="true" title="Editor and preview">both</button>
+        <button type="button" role="radio" data-mode="view" aria-checked="false" title="Preview only">view</button>
+      </div>
+      <div class="toolbar-side is-end">
+      <div class="theme" title="A stylesheet used instead of terminal.css: one next to the file, or Select… to pick any .css">
+        <span>Theme</span>
+        <div class="dropdown" id="theme">
+          <button type="button" class="dropdown-button" aria-haspopup="listbox" aria-expanded="false">
+            <span class="dropdown-label">terminal.css</span><span class="dropdown-arrow">▾</span>
+          </button>
+          <ul class="dropdown-menu" role="listbox" hidden></ul>
+        </div>
+      </div>
+      <span class="status" id="status"></span>
+      </div>
+    </header>
+
+    <div class="banner" id="banner" hidden>
+      <span>The file changed on disk.</span>
+      <button type="button" data-action="reload">Load from disk</button>
+      <button type="button" data-action="keep">Keep mine</button>
+    </div>
+
+    <main class="panes mode-both" id="panes">
+      <section class="pane editor" id="editor" aria-label="Editor"></section>
+      <div class="divider" id="divider" role="separator" aria-orientation="vertical" title="Drag to resize, double-click to reset"></div>
+      <section class="pane preview" aria-label="Preview">
+        <iframe id="preview" title="Preview" sandbox="allow-scripts"></iframe>
+      </section>
+    </main>
+  </body>
+</html>
