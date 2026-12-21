@@ -7,6 +7,7 @@
  * The page URL's ?theme= is a stylesheet, relative to the document, used instead of
  * terminal.css; changing the theme loads a new page, so no old rules linger.
  * Out: { type: "ready" }          the page loaded and waits for text
+ *      { type: "rendered", ms }   the last text is on the page; ms: how long it took
  *      { type: "goto", line }     double-click: show this source line in the editor
  *      { type: "open-link", href } a web link was clicked
  *      { type: "key", key, shift } Ctrl/Cmd shortcut pressed while the preview had focus
@@ -27,19 +28,84 @@
   /* mane-md fetches its document; this name answers with the editor's text instead. */
   const BUFFER = "__mane_buffer__";
   let text = "";
+  let parsed = null; // { text, result }: what mane-md got last, already rendered to HTML
+  let parsedAt = 0;
   const realFetch = window.fetch.bind(window);
   window.fetch = function (url, options) {
     if (url === BUFFER) {
-      return Promise.resolve(
-        new Response(text, { headers: { "Content-Type": "text/markdown; charset=utf-8" } })
-      );
+      return parse(text).then((done) => {
+        parsed = done;
+        parsedAt = performance.now();
+        return new Response(done.text, { headers: { "Content-Type": "text/markdown; charset=utf-8" } });
+      });
     }
     return realFetch(url, options);
   };
 
+  /* Markdown is parsed in a worker, so a big document doesn't hold up typing: the preview
+     shares a thread with the editor. Until the worker starts, or without one, it is parsed here. */
+  let worker = null;
+  let answer = null; // resolves the parse in progress
+
+  function startWorker(scripts) {
+    const serve = () => {
+      self.onmessage = ({ data }) => {
+        try {
+          const colors = new Set(data.colors);
+          const result = self.ManeMD.render(data.text, { isColorDeclared: (name) => colors.has(name) });
+          self.postMessage({ result });
+        } catch (err) {
+          self.postMessage({ error: String(err) });
+        }
+      };
+    };
+    const url = URL.createObjectURL(new Blob([...scripts, `\n;(${serve})();`], { type: "text/javascript" }));
+    const started = new Worker(url);
+    const settle = (data) => {
+      const done = answer;
+      answer = null;
+      if (done) done(data);
+    };
+    started.onmessage = (e) => settle(e.data);
+    started.onerror = (e) => {
+      console.error("Preview worker failed, parsing on the page instead:", e.message);
+      worker = null;
+      settle({});
+    };
+    worker = started;
+  }
+
+  Promise.all(
+    ["marked.umd.js", "mane-md.js"].map((name) =>
+      realFetch(`/__mane__/${name}`).then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status} for ${name}`);
+        return res.text();
+      })
+    )
+  )
+    .then((scripts) => startWorker(scripts.map((script) => script + "\n;")))
+    .catch((err) => console.error(err));
+
+  /** Color names the text uses that the theme declares: the worker can't see the CSS. */
+  function declaredColors(md) {
+    const style = getComputedStyle(document.documentElement);
+    const names = new Set(["red", "green", "gold"]); // mane-md picks these from label wording
+    for (const [, name] of md.matchAll(/\{([a-z][a-z0-9-]*)\}/gi)) names.add(name.toLowerCase());
+    return [...names].filter((name) => style.getPropertyValue(`--color-${name}`).trim());
+  }
+
+  async function parse(md) {
+    if (!worker) return { text: md, result: null };
+    const data = await new Promise((resolve) => {
+      answer = resolve;
+      worker.postMessage({ text: md, colors: declaredColors(md) });
+    });
+    return { text: md, result: data.result || null };
+  }
+
   /* WebKitGTK's media player can't read custom schemes such as mmd://, only http(s)
      and blob: URLs. On Linux, videos and audio are fetched here and played from blobs:
-     the first render fetches them, then renders again with blob URLs written into the HTML.
+     a new player waits without a src until its file is fetched, then a fresh one takes its place.
      Each file is read once per preview page: it loads again after opening a file in another folder. */
   const NEEDS_BLOBS = /Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent);
   const blobUrls = new Map(); // absolute URL -> blob URL
@@ -69,40 +135,26 @@
   const unescapeAttr = (value) =>
     value.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 
-  /** Media src attributes in rendered HTML point at blobs that are already loaded. */
+  /** Media src attributes point at blobs that are already loaded; the others wait in data-mmd-src,
+      so the player never sees an mmd:// address. */
   function withBlobUrls(html) {
-    return html.replace(/(<(?:video|audio|source)\b[^>]*?\ssrc=")([^"]*)(")/gi, (whole, before, src, after) => {
+    return html.replace(/(<(?:video|audio|source)\b[^>]*?\s)(?:data-mmd-)?src="([^"]*)"/gi, (whole, before, src) => {
       let url;
       try {
         url = new URL(unescapeAttr(src), document.baseURI).href;
       } catch {
         return whole;
       }
-      return blobUrls.has(url) ? before + blobUrls.get(url) + after : whole;
-    });
-  }
-
-  /* mane-md writes the document with #content.innerHTML = html: blob URLs go in before the
-     browser parses it, so the player never sees an mmd:// address. */
-  if (NEEDS_BLOBS) {
-    const innerHTML = Object.getOwnPropertyDescriptor(Element.prototype, "innerHTML");
-    Object.defineProperty(Element.prototype, "innerHTML", {
-      configurable: true,
-      enumerable: innerHTML.enumerable,
-      get() {
-        return innerHTML.get.call(this);
-      },
-      set(html) {
-        innerHTML.set.call(this, this.id === "content" ? withBlobUrls(String(html)) : html);
-      },
+      if (/^(data|https?|blob):/i.test(url)) return whole;
+      return blobUrls.has(url) ? `${before}src="${blobUrls.get(url)}"` : `${before}data-mmd-src="${src}"`;
     });
   }
 
   /* The first loads in a new preview page can stall with no data: load them again. */
   const MAX_RETRIES = 5;
-  function retryOnStall(media) {
+  function retryOnStall(media, listen) {
     let tries = 0;
-    media.addEventListener("stalled", () => {
+    listen.call(media, "stalled", () => {
       if (media.readyState > 0 || tries >= MAX_RETRIES) return;
       tries += 1;
       setTimeout(() => {
@@ -120,98 +172,296 @@
     if (box.bottom > 0 && box.top < window.innerHeight) media.play().catch(() => {});
   }
 
-  const mediaElements = () => [...document.querySelectorAll("#content video, #content audio")];
+  /* ——— Patching ———
+   * mane-md rebuilds the whole #content on every render. Here its new HTML is compared with
+   * the previous one, and only the nodes that differ change on the page: images stay decoded,
+   * videos keep playing, open spoilers stay open. The comparison is between two inert trees
+   * of the source HTML, because the page itself changes as it runs (blob URLs, sizes, classes).
+   */
+  const MEDIA = "video, audio";
+  const HTML_NS = "http://www.w3.org/1999/xhtml";
+  let content = null;
+  let source = null; // the inert tree now on the page
 
-  /** Playback positions by source, so a re-render while typing doesn't restart the videos. */
-  function playbackPositions() {
-    const positions = new Map();
-    mediaElements().forEach((media) => {
-      const src = media.currentSrc || media.src;
-      if (!src || !media.currentTime) return;
-      if (!positions.has(src)) positions.set(src, []);
-      positions.get(src).push(media.currentTime);
-    });
-    return positions;
+  const isMedia = (node) => node.nodeType === 1 && node.matches(MEDIA);
+
+  /** A live copy of an inert node, for insertion into `parent`. */
+  function toLive(node, parent) {
+    if (NEEDS_BLOBS && node.nodeType === 1 && (isMedia(node) || node.querySelector(MEDIA))) {
+      const holder = parent.cloneNode(false); // the same tag, so <tr> or <li> parse as such
+      Object.getOwnPropertyDescriptor(Element.prototype, "innerHTML").set.call(holder, withBlobUrls(node.outerHTML));
+      return holder.firstChild;
+    }
+    return document.importNode(node, true);
   }
 
-  /** After a render: restores positions, guards blob players, fetches media not loaded yet. */
-  function useMediaBlobs(positions) {
-    if (!NEEDS_BLOBS) return;
-    const pending = [];
-    mediaElements().forEach((media) => {
-      const sources = [media, ...media.querySelectorAll("source")].filter((el) => el.getAttribute("src"));
-      sources.forEach((el) => {
-        const url = el.src;
-        if (url.startsWith("blob:")) return;
-        if (/^(data|https?):/i.test(url)) return;
-        el.removeAttribute("src");
-        pending.push(fetchBlob(url));
-      });
-      const src = media.currentSrc || media.src || (media.querySelector("source") || {}).src;
-      if (!src || !src.startsWith("blob:")) return;
-      retryOnStall(media);
-      const saved = positions.get(src);
-      if (saved && saved.length) {
-        const time = saved.shift();
-        const seek = () => {
-          media.currentTime = time;
-        };
-        if (media.readyState >= 1) seek();
-        else media.addEventListener("loadedmetadata", seek, { once: true });
+  /** Same alert blocks as mane-md-page.js makes, built before the comparison. */
+  function wrapAlerts(tree) {
+    tree.querySelectorAll("h2.is-alert, h3.is-alert").forEach((heading) => {
+      const wrap = tree.ownerDocument.createElement("section");
+      wrap.className = "alert-block";
+      wrap.setAttribute("aria-label", "Alert");
+      heading.parentNode.insertBefore(wrap, heading);
+      wrap.appendChild(heading);
+      let node = wrap.nextSibling;
+      while (node) {
+        if (node.nodeType === 1) {
+          if (node.tagName === "HR" || node.tagName === "H2") break;
+          if (heading.tagName === "H3" && node.tagName === "H3") break;
+          if (node.classList.contains("alert-block")) break;
+        }
+        const next = node.nextSibling;
+        wrap.appendChild(node);
+        node = next;
       }
     });
-    if (pending.length) {
-      Promise.all(pending).then((results) => {
-        if (results.some(Boolean)) render();
-      });
+  }
+
+  function patchContent(html) {
+    const template = document.createElement("template");
+    template.innerHTML = html;
+    const next = template.content;
+    wrapAlerts(next);
+    if (source) patchChildren(content, source, next);
+    else content.replaceChildren(...[...next.childNodes].map((node) => toLive(node, content)));
+    source = next;
+  }
+
+  /** Makes the children of `live`, now showing `before`, show `after`. */
+  function patchChildren(live, before, after) {
+    const olds = [...before.childNodes];
+    const news = [...after.childNodes];
+    const nodes = [...live.childNodes];
+    if (nodes.length !== olds.length) {
+      live.replaceChildren(...news.map((node) => toLive(node, live)));
+      return;
     }
+    let start = 0;
+    let oldEnd = olds.length;
+    let newEnd = news.length;
+    while (start < oldEnd && start < newEnd && olds[start].isEqualNode(news[start])) start += 1;
+    while (oldEnd > start && newEnd > start && olds[oldEnd - 1].isEqualNode(news[newEnd - 1])) {
+      oldEnd -= 1;
+      newEnd -= 1;
+    }
+
+    /* Old nodes [from, to) become new nodes [newFrom, newTo): in pairs, then the leftovers. */
+    const patchGap = (from, to, newFrom, newTo) => {
+      const anchor = nodes[to] || null;
+      while (from < to && newFrom < newTo) patchNode(nodes[from], olds[from++], news[newFrom++]);
+      while (from < to) nodes[from++].remove();
+      while (newFrom < newTo) live.insertBefore(toLive(news[newFrom++], live), anchor);
+    };
+
+    /* Between the equal ends, unchanged elements are kept in place and split the rest into gaps. */
+    const places = new Map();
+    if (oldEnd - start > 1 && newEnd - start > 1) {
+      for (let i = start; i < oldEnd; i += 1) {
+        if (olds[i].nodeType !== 1) continue;
+        const key = olds[i].outerHTML;
+        if (!places.has(key)) places.set(key, []);
+        places.get(key).push(i);
+      }
+    }
+    let from = start;
+    let newFrom = start;
+    if (places.size) {
+      for (let j = start; j < newEnd; j += 1) {
+        if (news[j].nodeType !== 1) continue;
+        const at = (places.get(news[j].outerHTML) || []).find((i) => i >= from);
+        if (at === undefined) continue;
+        patchGap(from, at, newFrom, j);
+        from = at + 1;
+        newFrom = j + 1;
+      }
+    }
+    patchGap(from, oldEnd, newFrom, newEnd);
+  }
+
+  function patchNode(live, before, after) {
+    if (before.isEqualNode(after)) return;
+    if (before.nodeType === 3 && after.nodeType === 3) {
+      live.nodeValue = after.nodeValue;
+      return;
+    }
+    const patchable =
+      before.nodeType === 1 &&
+      after.nodeType === 1 &&
+      before.tagName === after.tagName &&
+      before.namespaceURI === HTML_NS &&
+      after.namespaceURI === HTML_NS &&
+      /* A player with another source is a new player. */
+      !(isMedia(before) &&
+        (before.getAttribute("src") !== after.getAttribute("src") || before.innerHTML !== after.innerHTML));
+    if (!patchable) {
+      live.replaceWith(toLive(after, live.parentNode));
+      return;
+    }
+    for (const { name } of [...before.attributes]) {
+      if (!after.hasAttribute(name)) live.removeAttribute(name);
+    }
+    for (const { name, value } of [...after.attributes]) {
+      if (before.getAttribute(name) !== value) live.setAttribute(name, value);
+    }
+    if (!isMedia(before)) patchChildren(live, before, after);
+  }
+
+  /* ——— mane-md's page code, on a page that keeps its nodes ———
+   * It sets up every image, video and alert after each render. Nodes that stayed on the page
+   * are set up already: images and alerts are hidden from it, and videos ignore the listeners
+   * it adds again (it must still see them, to watch which ones are on screen).
+   */
+  const ready = new WeakSet();
+
+  function hookContent(el) {
+    if (content === el) return;
+    content = el;
+    source = null;
+    const innerHTML = Object.getOwnPropertyDescriptor(Element.prototype, "innerHTML");
+    Object.defineProperty(el, "innerHTML", {
+      configurable: true,
+      get: () => innerHTML.get.call(el),
+      set: (html) => patchContent(String(html)),
+    });
+    el.querySelectorAll = (selector) =>
+      [...Element.prototype.querySelectorAll.call(el, selector)].filter((node) => {
+        if (node.tagName === "IMG") return !ready.has(node);
+        if (/^H[23]$/.test(node.tagName)) return !(node.parentNode.className === "alert-block");
+        return true;
+      });
+    el.addEventListener("error", (e) => broken.add(e.target), true);
+  }
+
+  /** The table of contents is rebuilt only when its entries change. */
+  let tocKey = null;
+  let tocSame = false;
+  function hookToc(el, outline) {
+    const key = JSON.stringify(outline.map(({ level, id, text, alert }) => [level, id, text, alert]));
+    tocSame = key === tocKey;
+    tocKey = key;
+    if (!el || Object.hasOwn(el, "innerHTML")) return;
+    const innerHTML = Object.getOwnPropertyDescriptor(Element.prototype, "innerHTML");
+    Object.defineProperty(el, "innerHTML", {
+      configurable: true,
+      get: () => innerHTML.get.call(el),
+      set: (html) => {
+        if (!tocSame) innerHTML.set.call(el, html);
+      },
+    });
+    el.appendChild = (node) => (tocSame ? node : Element.prototype.appendChild.call(el, node));
+  }
+
+  let shown = { text: null, outline: [] }; // what the page shows now
+  const createPage = window.ManeMDPage;
+  window.ManeMDPage = (core) =>
+    createPage({
+      ...core,
+      render(raw) {
+        const result = parsed.result || core.render(raw);
+        shown = { text: parsed.text, outline: result.outline };
+        hookContent(document.getElementById("content"));
+        hookToc(document.getElementById("toc"), result.outline);
+        return result;
+      },
+    });
+
+  /** After a render: new media is marked as set up and gets its file. */
+  function setUpNewMedia() {
+    if (!content) return;
+    Element.prototype.querySelectorAll.call(content, "img, video, audio").forEach((el) => {
+      if (ready.has(el)) return;
+      ready.add(el);
+      if (el.tagName === "IMG") return;
+      el.addEventListener = () => {};
+      if (!NEEDS_BLOBS) return;
+      const listen = EventTarget.prototype.addEventListener;
+      if (el.querySelector("[data-mmd-src]") || el.dataset.mmdSrc) loadMedia(el);
+      else if ((el.currentSrc || el.src).startsWith("blob:")) retryOnStall(el, listen);
+    });
+  }
+
+  let mediaTimer;
+  function loadMedia(el) {
+    const urls = [el, ...el.querySelectorAll("source")]
+      .filter((node) => node.dataset.mmdSrc)
+      .map((node) => new URL(node.dataset.mmdSrc, document.baseURI).href);
+    Promise.all(urls.map(fetchBlob)).then((results) => {
+      if (!el.isConnected) return;
+      if (!results.some(Boolean)) {
+        broken.add(el);
+        return;
+      }
+      const holder = document.createElement("div");
+      holder.innerHTML = withBlobUrls(el.outerHTML);
+      el.replaceWith(holder.firstChild);
+      clearTimeout(mediaTimer); // files often arrive together
+      mediaTimer = setTimeout(() => render(true), 50);
+    });
+  }
+
+  /* Files that failed to load may appear later: tried again while editing, not on every key. */
+  const broken = new Set();
+  const RETRY_BROKEN = 2000;
+  let lastRetry = 0;
+  function retryBroken() {
+    if (!broken.size || performance.now() - lastRetry < RETRY_BROKEN) return;
+    lastRetry = performance.now();
+    const list = [...broken];
+    broken.clear();
+    list.forEach((el) => {
+      if (!el.isConnected) return;
+      if (el.tagName === "IMG") el.src = el.getAttribute("src");
+      else if (NEEDS_BLOBS && isMedia(el) && (el.dataset.mmdSrc || el.querySelector("[data-mmd-src]"))) loadMedia(el);
+    });
   }
 
   const post = (msg) => window.parent.postMessage(msg, "*");
 
   /* One render at a time; text that arrives meanwhile renders right after. */
   let busy = false;
-  let again = false;
-  async function render() {
+  let again = false; // render once more, even with the same text
+  let revealLine = null; // a reveal that waits for its text to be on the page
+  async function render(force = false) {
     if (busy) {
-      again = true;
+      again = again || force;
       return;
     }
     busy = true;
+    let ms = 0; // time taken on this thread
     try {
+      let target;
       do {
+        target = text;
         again = false;
-        const y = window.scrollY;
-        const positions = playbackPositions();
-        await window.ManeMD.mount({ src: BUFFER });
-        useMediaBlobs(positions);
-        window.scrollTo(0, y);
-      } while (again);
+        if (force || target !== shown.text) {
+          await window.ManeMD.mount({ src: BUFFER });
+          setUpNewMedia();
+          void document.body.offsetHeight; // layout is part of the cost
+          ms = performance.now() - parsedAt;
+        }
+        retryBroken();
+        force = again;
+      } while (again || text !== target);
     } catch (err) {
       console.error(err);
     } finally {
       busy = false;
     }
-  }
-
-  let cached = { text: null, outline: [] };
-  function outline() {
-    if (cached.text !== text) {
-      try {
-        cached = { text, outline: window.ManeMD.render(text).outline };
-      } catch {
-        cached = { text, outline: [] };
-      }
-    }
-    return cached.outline;
+    if (revealLine !== null) reveal(revealLine);
+    post({ type: "rendered", ms });
   }
 
   /* Scrolls only when the caret enters another section, so reading the preview
      while typing in one section doesn't keep pulling it back. */
   let shownId;
   function reveal(line) {
+    if (busy || shown.text !== text) {
+      revealLine = line;
+      return;
+    }
+    revealLine = null;
     let target = null;
-    for (const entry of outline()) {
+    for (const entry of shown.outline) {
       if (entry.line <= line) target = entry;
       else break;
     }
@@ -230,6 +480,8 @@
       text = String(msg.text);
       if (msg.fresh) {
         shownId = undefined;
+        source = null; // nothing of the previous file stays
+        shown = { text: null, outline: [] };
         window.scrollTo(0, 0);
       }
       render();
@@ -255,7 +507,7 @@
   document.addEventListener("dblclick", (e) => {
     const y = e.clientY;
     let line = 0;
-    for (const entry of outline()) {
+    for (const entry of shown.outline) {
       const el = document.getElementById(entry.id);
       if (el && el.getBoundingClientRect().top <= y) line = entry.line;
     }

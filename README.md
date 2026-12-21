@@ -66,8 +66,10 @@ MANE_MD_DIR=/path/to/mane-md npm run sync-mane-md
   Only images, videos, audio, stylesheets and fonts are served from disk.
 - `src-tauri/preview/preview-host.js` runs in the iframe: it hands the text to `ManeMD.mount()` and handles scrolling,
   links and shortcuts.
+- Live updates are incremental: a worker parses the text, and only the parts of the page that changed are replaced, so
+  images and playing videos stay as they are.
 - On Linux, WebKitGTK plays video and audio only from `http(s)` and `blob:` addresses, so the preview fetches media
-  files once and plays them from blobs. Re-renders while typing keep each video's position.
+  files once and plays them from blobs.
 - The iframe is sandboxed: content in a document cannot call the app's commands. Web links open in the default
   browser.
 

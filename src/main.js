@@ -15,7 +15,8 @@ const FILTERS = [
   { name: "All files", extensions: ["*"] },
 ];
 const NEW_DOCUMENT = "---\ntitle: Untitled\n---\n\n## First section\n\n";
-const RENDER_DELAY = 120;
+const MIN_RENDER_GAP = 16;
+const MAX_RENDER_GAP = 200;
 const REVEAL_DELAY = 200;
 const WATCH_INTERVAL = 1500;
 
@@ -58,7 +59,7 @@ function editorState(text) {
       EditorView.lineWrapping,
       EditorView.updateListener.of((update) => {
         if (update.docChanged) {
-          schedule("render", RENDER_DELAY, () => renderPreview(false));
+          scheduleRender();
           updateTitle();
         }
         if (update.docChanged || update.selectionSet) {
@@ -71,7 +72,8 @@ function editorState(text) {
 
 const view = new EditorView({ state: editorState(""), parent: els.editor });
 const text = () => view.state.doc.toString();
-const isDirty = () => text() !== state.saved;
+/* The length first: comparing the text of a big document on every key is slow. */
+const isDirty = () => view.state.doc.length !== state.saved.length || text() !== state.saved;
 
 const timers = {};
 function schedule(name, delay, fn) {
@@ -99,11 +101,40 @@ function postPreview(msg) {
   if (state.previewReady) els.preview.contentWindow.postMessage(msg, "*");
 }
 
-function renderPreview(fresh) {
-  postPreview({ type: "render", text: text(), fresh });
+/* The preview shares a thread with the editor, so renders follow each other without waiting for
+   a pause in typing, but leave it free for about as long as the last one took. */
+const rendering = { waiting: false, dirty: false, fresh: false, timer: null, gap: MIN_RENDER_GAP };
+
+function scheduleRender() {
+  rendering.dirty = true;
+  if (rendering.waiting || rendering.timer !== null) return;
+  rendering.timer = setTimeout(() => {
+    rendering.timer = null;
+    if (rendering.dirty) renderPreview(false);
+  }, rendering.gap);
 }
 
+function renderPreview(fresh) {
+  rendering.dirty = true;
+  rendering.fresh = rendering.fresh || fresh;
+  /* A hidden preview renders when it is shown again. */
+  if (!state.previewReady || isPreviewHidden()) return;
+  postPreview({ type: "render", text: text(), fresh: rendering.fresh });
+  rendering.waiting = true;
+  rendering.dirty = false;
+  rendering.fresh = false;
+}
+
+function onRendered(ms) {
+  rendering.waiting = false;
+  rendering.gap = Math.min(MAX_RENDER_GAP, Math.max(MIN_RENDER_GAP, ms));
+  if (rendering.dirty) scheduleRender();
+}
+
+const isPreviewHidden = () => els.panes.classList.contains("mode-edit");
+
 function revealCaret() {
+  if (isPreviewHidden()) return;
   const line = view.state.doc.lineAt(view.state.selection.main.head).number - 1;
   postPreview({ type: "reveal", line });
 }
@@ -124,6 +155,7 @@ let keepPlaceOnReady = false;
 function loadPreview(keepPlace) {
   keepPlaceOnReady = keepPlace;
   state.previewReady = false;
+  rendering.waiting = false;
   els.preview.src = previewUrl(state.previewDir);
 }
 
@@ -134,6 +166,8 @@ window.addEventListener("message", (e) => {
     state.previewReady = true;
     renderPreview(!keepPlaceOnReady);
     if (keepPlaceOnReady) revealCaret();
+  } else if (msg.type === "rendered") {
+    onRendered(Number(msg.ms) || 0);
   } else if (msg.type === "goto") {
     gotoLine(Number(msg.line) || 0);
   } else if (msg.type === "open-link" && /^(https?:|mailto:)/i.test(msg.href)) {
@@ -373,12 +407,20 @@ function fileName(path) {
   return path ? path.split(/[\\/]/).pop() : "untitled.mane.md";
 }
 
+let shownTitle = "";
 function updateTitle() {
   const dirty = isDirty();
-  els.fileName.textContent = fileName(state.path);
+  const title = `${dirty ? "• " : ""}${fileName(state.path)} — Mane MD Reader`;
+  if (title + state.path === shownTitle) return; // runs on every key
+  shownTitle = title + state.path;
+  const name = fileName(state.path);
+  const ext = name.match(/(?:\.mane)?\.[^.]+$/i)?.[0] ?? "";
+  const stem = document.createElement("b");
+  stem.textContent = name.slice(0, name.length - ext.length);
+  els.fileName.replaceChildren(stem, ext);
   els.fileName.title = state.path || "Not saved yet";
   els.fileName.classList.toggle("is-dirty", dirty);
-  appWindow.setTitle(`${dirty ? "• " : ""}${fileName(state.path)} — Mane MD Reader`).catch(() => {});
+  appWindow.setTitle(title).catch(() => {});
 }
 
 let statusTimer;
@@ -597,6 +639,10 @@ function setMode(mode) {
   els.panes.classList.add(`mode-${mode}`);
   for (const button of els.mode.querySelectorAll("[data-mode]")) {
     button.setAttribute("aria-checked", String(button.dataset.mode === mode));
+  }
+  if (mode !== "edit" && rendering.dirty) {
+    renderPreview(false);
+    revealCaret();
   }
   if (mode !== "view") view.focus();
 }

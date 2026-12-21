@@ -131,11 +131,15 @@
     const out = [];
     const walk = (tokens, source, offset) => {
       let cursor = 0;
+      // Lines are counted on from the previous token: from the top each time is quadratic.
+      let counted = 0;
+      let line = offset;
       tokens.forEach((token) => {
         const at = token.raw ? source.indexOf(token.raw, cursor) : -1;
         const start = at >= 0 ? at : cursor;
         if (at >= 0) cursor = at + token.raw.length;
-        const line = offset + source.slice(0, start).split("\n").length - 1;
+        line += source.slice(counted, start).split("\n").length - 1;
+        counted = start;
         if (token.type === "heading" && (token.depth === 2 || token.depth === 3)) {
           const text = stripHtml(marked.parseInline(token.text.replace(/^\s*\{alert\}\s*/i, "")));
           out.push({ level: token.depth, slug: slugify(text), line });
