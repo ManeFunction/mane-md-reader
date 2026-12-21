@@ -44,6 +44,7 @@ const state = {
   mtime: null,
   previewDir: undefined, // folder the iframe is loaded for
   previewReady: false,
+  previewLine: null, // source line of the section at the top of the preview
   diskText: null, // newer text on disk, while the banner asks what to do
 };
 
@@ -150,10 +151,19 @@ function showPreviewFor(path) {
   loadPreview(false);
 }
 
+/** Loads the preview page anew, in case its incremental updates went wrong; stays at the section being read. */
+function refreshPreview() {
+  if (state.previewDir === undefined) return;
+  loadPreview(true, state.previewLine);
+  setStatus("Refreshed");
+}
+
 /** keepPlace: after the page loads, scroll to the caret's section instead of the top. */
 let keepPlaceOnReady = false;
-function loadPreview(keepPlace) {
+let placeOnReady = null; // a source line to show instead of the caret's
+function loadPreview(keepPlace, line = null) {
   keepPlaceOnReady = keepPlace;
+  placeOnReady = line;
   state.previewReady = false;
   rendering.waiting = false;
   els.preview.src = previewUrl(state.previewDir);
@@ -165,9 +175,12 @@ window.addEventListener("message", (e) => {
   if (msg.type === "ready") {
     state.previewReady = true;
     renderPreview(!keepPlaceOnReady);
-    if (keepPlaceOnReady) revealCaret();
+    if (keepPlaceOnReady && placeOnReady !== null) postPreview({ type: "reveal", line: placeOnReady });
+    else if (keepPlaceOnReady) revealCaret();
   } else if (msg.type === "rendered") {
     onRendered(Number(msg.ms) || 0);
+  } else if (msg.type === "place") {
+    if (state.previewReady) state.previewLine = Number(msg.line) || 0;
   } else if (msg.type === "goto") {
     gotoLine(Number(msg.line) || 0);
   } else if (msg.type === "open-link" && /^(https?:|mailto:)/i.test(msg.href)) {
@@ -456,6 +469,7 @@ async function setDocument(path, content) {
   state.saved = content;
   state.mtime = await mtimeOf(path);
   state.diskText = null;
+  state.previewLine = null;
   els.banner.hidden = true;
   view.setState(editorState(content));
   updateTitle();
@@ -586,7 +600,7 @@ createDropdown(els.fileMenu, (action) => {
 ]);
 
 function runShortcut(key, shift) {
-  const run = { s: shift ? actions["save-as"] : actions.save, o: actions.open, n: actions.new }[key];
+  const run = { s: shift ? actions["save-as"] : actions.save, o: actions.open, n: actions.new, r: refreshPreview }[key];
   if (run) Promise.resolve(run()).catch(showError);
   return Boolean(run);
 }

@@ -8,6 +8,7 @@
  * terminal.css; changing the theme loads a new page, so no old rules linger.
  * Out: { type: "ready" }          the page loaded and waits for text
  *      { type: "rendered", ms }   the last text is on the page; ms: how long it took
+ *      { type: "place", line }    scrolled: the source line of the section at the top
  *      { type: "goto", line }     double-click: show this source line in the editor
  *      { type: "open-link", href } a web link was clicked
  *      { type: "key", key, shift } Ctrl/Cmd shortcut pressed while the preview had focus
@@ -504,20 +505,32 @@
   );
 
   /* Double-click: the editor jumps to the heading of the clicked section. */
-  document.addEventListener("dblclick", (e) => {
-    const y = e.clientY;
+  document.addEventListener("dblclick", (e) => post({ type: "goto", line: lineAt(e.clientY) }));
+
+  let placeTimer;
+  window.addEventListener(
+    "scroll",
+    () => {
+      clearTimeout(placeTimer);
+      placeTimer = setTimeout(() => post({ type: "place", line: lineAt(window.innerHeight * 0.15) }), 150);
+    },
+    { passive: true }
+  );
+
+  /** Source line of the section at this height of the window. */
+  function lineAt(y) {
     let line = 0;
     for (const entry of shown.outline) {
       const el = document.getElementById(entry.id);
       if (el && el.getBoundingClientRect().top <= y) line = entry.line;
     }
-    post({ type: "goto", line });
-  });
+    return line;
+  }
 
   document.addEventListener("keydown", (e) => {
     if (!(e.ctrlKey || e.metaKey)) return;
     const key = e.key.toLowerCase();
-    if (key === "s" || key === "o" || key === "n") {
+    if (key === "s" || key === "o" || key === "n" || key === "r") {
       e.preventDefault();
       post({ type: "key", key, shift: e.shiftKey });
     }

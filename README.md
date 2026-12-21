@@ -26,6 +26,7 @@ macOS, WebView2 on Windows) and ships no browser of its own.
 | Ctrl+O | Open |
 | Ctrl+S | Save |
 | Ctrl+Shift+S | Save as |
+| Ctrl+R | Refresh the preview: rebuild the whole page |
 
 On macOS use Cmd instead of Ctrl.
 
