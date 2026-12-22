@@ -15,6 +15,7 @@ macOS, WebView2 on Windows) and ships no browser of its own.
   jump the editor to that section.
 - Theme picker: any `.css` file next to the document, or one picked with Select…, replaces `terminal.css` in the preview, as on a page that links only that stylesheet. A theme made to go on top of `terminal.css` should `@import` it first.
   **Select…** picks a stylesheet from anywhere; the last 10 picked files stay in the list.
+  Each recent file remembers its theme; a file without one opens in the theme already in use.
 - Notices changes made by other programs: reloads the file when you have no unsaved edits, otherwise asks.
 - Asks before closing or opening another file with unsaved changes. Saves write a temporary file, then replace the
   original.

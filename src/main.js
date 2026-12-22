@@ -43,6 +43,7 @@ const state = {
   saved: "", // text as last read or written
   mtime: null,
   previewDir: undefined, // folder the iframe is loaded for
+  previewTheme: "", // stylesheet the iframe is loaded with
   previewReady: false,
   previewLine: null, // source line of the section at the top of the preview
   diskText: null, // newer text on disk, while the banner asks what to do
@@ -140,10 +141,10 @@ function revealCaret() {
   postPreview({ type: "reveal", line });
 }
 
-/** Loads the iframe for the document's folder, so relative image paths resolve. */
+/** Loads the iframe for the document's folder, so relative image paths resolve, and for the current theme. */
 function showPreviewFor(path) {
   const dir = dirOf(path);
-  if (dir === state.previewDir) {
+  if (dir === state.previewDir && currentTheme === state.previewTheme) {
     renderPreview(true);
     return;
   }
@@ -165,6 +166,7 @@ function loadPreview(keepPlace, line = null) {
   keepPlaceOnReady = keepPlace;
   placeOnReady = line;
   state.previewReady = false;
+  state.previewTheme = currentTheme;
   rendering.waiting = false;
   els.preview.src = previewUrl(state.previewDir);
 }
@@ -202,14 +204,15 @@ function gotoLine(line) {
 
 /* ——— Themes: stylesheets next to the document, or any .css picked with "Select…" ——— */
 
-const themeKey = () => `mane-md-reader:theme:${dirOf(state.path) || ""}`;
 const PICKED_KEY = "mane-md-reader:picked-themes";
 const MAX_PICKED = 10;
 const SELECT_VALUE = "__select__";
 const CSS_FILTERS = [{ name: "Stylesheet", extensions: ["css"] }];
 
-/* Option values: "" default, a bare file name for the document's folder, an absolute path for a picked file. */
-const isAbsolute = (value) => /[\\/]/.test(value);
+/* A theme is the absolute path of a stylesheet, or "" for the built-in terminal.css. */
+let currentTheme = "";
+
+const slashes = (p) => p.replace(/\\/g, "/");
 
 function pickedThemes() {
   try {
@@ -225,53 +228,74 @@ function rememberPicked(path) {
   localStorage.setItem(PICKED_KEY, JSON.stringify(list));
 }
 
-let currentTheme = "";
+/* The theme of each recent file: { path: theme }. */
+const FILE_THEMES_KEY = "mane-md-reader:file-themes";
 
-async function loadThemes() {
-  const dir = dirOf(state.path);
+function fileThemes() {
+  try {
+    const themes = JSON.parse(localStorage.getItem(FILE_THEMES_KEY) || "{}");
+    return themes && typeof themes === "object" ? themes : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Saves the current theme for the document; files no longer in the recent list are dropped. */
+function rememberTheme() {
+  if (!state.path) return;
+  const themes = { ...fileThemes(), [state.path]: currentTheme };
+  const kept = recentFiles().filter((p) => typeof themes[p] === "string");
+  localStorage.setItem(FILE_THEMES_KEY, JSON.stringify(Object.fromEntries(kept.map((p) => [p, themes[p]]))));
+}
+
+/** The dropdown's items for a document, and the first of the wanted themes that still exists. */
+async function findThemes(path, wanted) {
+  const exists = async (p) => (await mtimeOf(p)) !== null;
+  let theme = "";
+  for (const candidate of wanted) {
+    if (typeof candidate !== "string") continue;
+    if (candidate && !(await exists(candidate))) continue;
+    theme = candidate;
+    break;
+  }
+
+  const dir = dirOf(path);
   const names = dir ? await invoke("list_themes", { dir }).catch(() => []) : [];
-  const slashes = (p) => p.replace(/\\/g, "/");
-  const inFolder = new Set(names.map((n) => slashes(`${dir}/${n}`)));
-  /* Picked files that still exist and aren't already listed from the document's folder. */
-  const picked = (
-    await Promise.all(pickedThemes().map(async (p) => ((await mtimeOf(p)) === null ? null : p)))
-  ).filter((p) => p && !inFolder.has(slashes(p)));
+  const sep = dir && dir.includes("\\") ? "\\" : "/";
+  const inFolder = names.map((n) => `${dir}${dir.endsWith(sep) ? "" : sep}${n}`);
+  const listed = new Set(inFolder.map(slashes));
+  const others = [];
+  /* The theme itself may come from another document's folder: list it too, so the dropdown can show it. */
+  for (const p of [theme, ...pickedThemes()]) {
+    if (!p || listed.has(slashes(p)) || !(await exists(p))) continue;
+    listed.add(slashes(p));
+    others.push(p);
+  }
 
   /* Items: { label, value, title, hint } or null for a separator. */
-  const sep = dir && dir.includes("\\") ? "\\" : "/";
-  const items = [
-    { label: "terminal.css", value: "", title: "The built-in terminal.css" },
-    ...names.map((n) => ({ label: n, value: n, title: `${dir}${dir.endsWith(sep) ? "" : sep}${n}` })),
-  ];
-  if (picked.length) {
-    items.push(null, ...picked.map((p) => ({ label: fileName(p), value: p, title: p })));
-  }
+  const item = (p) => ({ label: fileName(p), value: p, title: p });
+  const items = [{ label: "terminal.css", value: "", title: "The built-in terminal.css" }, ...inFolder.map(item)];
+  if (others.length) items.push(null, ...others.map(item));
   items.push(null, { label: "Select…", value: SELECT_VALUE, title: "Pick any .css file" });
-  themeMenu.setItems(items);
 
-  const saved = localStorage.getItem(themeKey());
-  const known = saved && (names.includes(saved) || picked.includes(saved));
-  setTheme(known ? saved : "");
+  /* The same file can be spelled with other slashes on Windows: use the listed spelling. */
+  const same = items.find((it) => it && slashes(it.value) === slashes(theme));
+  return { items, theme: same ? same.value : theme };
 }
 
-function setTheme(value) {
-  const changed = value !== currentTheme;
-  currentTheme = value;
-  themeMenu.select(value);
+/** Makes the theme current and shows it in the dropdown; the caller loads the preview. */
+function setTheme(theme) {
+  currentTheme = theme;
+  themeMenu.select(theme);
   /* On the button only: a title on the dropdown would show on every item without its own. */
-  els.theme.querySelector(".dropdown-button").title = isAbsolute(value) ? value : "";
-  /* A full reload, not a swapped <link>: WebKit can keep rules of the old stylesheet. */
-  if (changed && state.previewDir !== undefined) loadPreview(true);
+  els.theme.querySelector(".dropdown-button").title = theme;
 }
 
-/** The theme's stylesheet URL, relative to the preview page; "" for none. */
+/** The theme's stylesheet URL on the preview origin; "" for none. */
 function themeHref() {
-  const value = currentTheme;
-  if (isAbsolute(value)) {
-    /* The preview serves any .css from disk at its own path, so its fonts and images resolve too. */
-    return "/" + value.split(/[\\/]/).filter(Boolean).map(encodeURIComponent).join("/");
-  }
-  return value ? encodeURIComponent(value) : "";
+  if (!currentTheme) return "";
+  /* The preview serves any .css from disk at its own path, so its fonts and images resolve too. */
+  return "/" + currentTheme.split(/[\\/]/).filter(Boolean).map(encodeURIComponent).join("/");
 }
 
 async function selectTheme() {
@@ -286,21 +310,23 @@ async function selectTheme() {
     showError(`Not a stylesheet: ${path}`);
     return;
   }
-  /* A file from the document's own folder keeps its short name. */
-  const dir = dirOf(state.path);
-  const value = dir && dirOf(path) === dir ? fileName(path) : path;
-  if (isAbsolute(value)) rememberPicked(value);
-  localStorage.setItem(themeKey(), value);
-  await loadThemes();
+  /* A file from the document's own folder is always listed. */
+  if (dirOf(path) !== dirOf(state.path)) rememberPicked(path);
+  const { items, theme } = await findThemes(state.path, [path, currentTheme]);
+  themeMenu.setItems(items);
+  applyChoice(theme);
 }
 
 function chooseTheme(value) {
-  if (value === SELECT_VALUE) {
-    selectTheme().catch(showError);
-    return;
-  }
-  localStorage.setItem(themeKey(), value);
-  setTheme(value);
+  if (value === SELECT_VALUE) selectTheme().catch(showError);
+  else applyChoice(value);
+}
+
+function applyChoice(theme) {
+  setTheme(theme);
+  rememberTheme();
+  /* A full reload, not a swapped <link>: WebKit can keep rules of the old stylesheet. */
+  if (theme !== state.previewTheme && state.previewDir !== undefined) loadPreview(true);
 }
 
 /** A button with a list under it: no OS popup, so it looks the same everywhere and scrolls only past 10 items. */
@@ -545,17 +571,24 @@ async function pruneRecent() {
 
 /** Shows a document; the undo history starts over. */
 async function setDocument(path, content) {
+  /* The theme is known before the preview loads, so it loads once. No saved theme: the current one stays. */
+  const [mtime, { items, theme }] = await Promise.all([
+    mtimeOf(path),
+    findThemes(path, [fileThemes()[path], currentTheme]),
+  ]);
   state.path = path;
   state.saved = content;
-  state.mtime = await mtimeOf(path);
+  state.mtime = mtime;
   state.diskText = null;
   state.previewLine = null;
+  themeMenu.setItems(items);
+  setTheme(theme);
   if (path) rememberRecent(path);
+  rememberTheme();
   els.banner.hidden = true;
   view.setState(editorState(content));
   updateTitle();
   showPreviewFor(path);
-  loadThemes();
   view.focus();
 }
 
@@ -600,9 +633,12 @@ async function save(saveAs = false) {
   els.banner.hidden = true;
   updateTitle();
   if (moved) {
+    const { items, theme } = await findThemes(path, [currentTheme]);
+    themeMenu.setItems(items);
+    setTheme(theme);
     showPreviewFor(path);
-    loadThemes();
   }
+  rememberTheme();
   setStatus("Saved");
   return true;
 }
