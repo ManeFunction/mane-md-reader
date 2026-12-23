@@ -539,6 +539,78 @@ body {
   color: var(--epic);
 }
 
+/* ——— Tables ——— */
+
+/* The lines belong to the cells, so a table that scrolls keeps its frame around them. */
+.doc-content table {
+  width: 100%;
+  margin: 1.25rem 0 1.6rem;
+  border-collapse: collapse;
+  font-size: .88rem;
+  line-height: 1.5;
+  color: var(--text-soft);
+}
+
+.doc-content :is(th, td) {
+  padding: .45rem .85rem;
+  border: var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.doc-content :is(th, td)[align="center"] {
+  text-align: center;
+}
+
+.doc-content :is(th, td)[align="right"] {
+  text-align: right;
+}
+
+.doc-content th {
+  border-bottom: 3px double var(--line-bright);
+  background: var(--panel-raised);
+  font-weight: 700;
+  vertical-align: bottom;
+  color: var(--gold);
+}
+
+.doc-content th :is(strong, code) {
+  color: inherit;
+}
+
+.doc-content tbody tr:nth-child(even) {
+  background: var(--panel);
+}
+
+.doc-content tbody tr:hover {
+  background: var(--panel-raised);
+}
+
+.doc-content .alert-block :is(th, td) {
+  border-color: var(--red-line);
+  color: var(--red-soft);
+}
+
+.doc-content .alert-block th {
+  background: rgba(0, 0, 0, .3);
+  color: var(--red);
+}
+
+.doc-content .alert-block tbody tr {
+  background: none;
+}
+
+.doc-content .alert-block tbody tr:hover {
+  background: rgba(0, 0, 0, .3);
+}
+
+@media (max-width: 720px) {
+  .doc-content table {
+    display: block;
+    overflow-x: auto;
+  }
+}
+
 .doc-content hr {
   margin: 2.25rem 0;
   border: 0;
