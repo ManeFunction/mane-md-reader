@@ -7,7 +7,7 @@ import { oneDark } from "@codemirror/theme-one-dark";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { open as openDialog, save as saveDialog, ask } from "@tauri-apps/plugin-dialog";
+import { open as openDialog, save as saveDialog, message } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 
 const FILTERS = [
@@ -539,6 +539,7 @@ function updateTitle() {
 let statusTimer;
 function setStatus(msg, isError = false) {
   els.status.textContent = msg;
+  els.status.title = isError ? msg : "";
   els.status.classList.toggle("is-error", isError);
   clearTimeout(statusTimer);
   if (!isError) statusTimer = setTimeout(() => (els.status.textContent = ""), 2000);
@@ -549,14 +550,16 @@ function showError(err) {
   setStatus(String(err), true);
 }
 
-async function confirmDiscard() {
+/** Asks what to do with unsaved changes. True: go on, they are saved or can be dropped. */
+async function confirmUnsaved() {
   if (!isDirty()) return true;
-  return ask(`Discard unsaved changes to ${fileName(state.path)}?`, {
+  const answer = await message(`Save changes to ${fileName(state.path)}?`, {
     title: "Unsaved changes",
     kind: "warning",
-    okLabel: "Discard",
-    cancelLabel: "Cancel",
+    buttons: { yes: "Save", no: "Discard", cancel: "Cancel" },
   });
+  if (answer === "Save") return save(); // false when the save fails or its dialog is cancelled
+  return answer === "Discard";
 }
 
 async function mtimeOf(path) {
@@ -612,7 +615,7 @@ async function setDocument(path, content) {
 }
 
 async function openPath(path) {
-  if (!(await confirmDiscard())) return;
+  if (!(await confirmUnsaved())) return;
   try {
     const content = await invoke("read_text", { path });
     await setDocument(path, content);
@@ -627,7 +630,7 @@ async function openFile() {
 }
 
 async function newFile() {
-  if (await confirmDiscard()) await setDocument(null, NEW_DOCUMENT);
+  if (await confirmUnsaved()) await setDocument(null, NEW_DOCUMENT);
 }
 
 async function save(saveAs = false) {
@@ -771,7 +774,7 @@ window.addEventListener(
 );
 
 appWindow.onCloseRequested(async (event) => {
-  if (!(await confirmDiscard())) event.preventDefault();
+  if (!(await confirmUnsaved())) event.preventDefault();
 });
 
 getCurrentWebview().onDragDropEvent((event) => {
