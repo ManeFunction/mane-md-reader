@@ -921,6 +921,24 @@ body {
   text-align: center;
 }
 
+/* Centered by the capitals, as in the contents list. Trimming needs a block, not a flex box:
+   the negative indent keeps the lines of a long title in line with each other. */
+@supports (text-box: trim-both cap alphabetic) {
+  .doc-content .spoiler-summary {
+    display: block;
+    padding-block: calc(.6rem + .345em);
+    padding-left: calc(1.5rem + .7em);
+    text-indent: calc(-.6rem - .7em);
+    text-box: trim-both cap alphabetic;
+  }
+
+  .doc-content .spoiler-summary::before {
+    display: inline-block;
+    margin-right: .6rem;
+    text-indent: 0;
+  }
+}
+
 .doc-content details.spoiler[open] > .spoiler-summary::before {
   content: "−";
 }
@@ -940,6 +958,12 @@ body {
 }
 
 .doc-content .spoiler-body > *:last-child {
+  margin-bottom: 0;
+}
+
+/* A list at the end: its last items, nested ones too, add no space of their own. */
+.doc-content .spoiler-body > :is(ul, ol):last-child li:last-child:not(li:not(:last-child) li),
+.doc-content .spoiler-body > :is(ul, ol):last-child li:last-child:not(li:not(:last-child) li) > :is(ul, ol):last-child {
   margin-bottom: 0;
 }
 
