@@ -291,13 +291,15 @@ async function findThemes(path, wanted) {
 
   /* Items: { label, value, title, hint } or null for a separator. */
   const item = (p) => ({ label: fileName(p), value: p, title: p });
-  const items = [
+  const builtIn = [
     { label: "paper.css", value: "", title: "The built-in paper.css, the default look" },
     ...Object.keys(BUILT_IN).map((p) => ({ label: fileName(BUILT_IN[p]), value: p, title: `The built-in ${fileName(BUILT_IN[p])}` })),
-    ...inFolder.map(item),
   ];
-  if (others.length) items.push(null, ...others.map(item));
-  items.push(null, { label: "Select…", value: SELECT_VALUE, title: "Pick any .css file" });
+  const select = [{ label: "Select…", value: SELECT_VALUE, title: "Pick any .css file" }];
+  /* Built-in | next to the document | picked earlier from elsewhere | Select…, with a separator between non-empty groups. */
+  const items = [builtIn, inFolder.map(item), others.map(item), select]
+    .filter((group) => group.length)
+    .flatMap((group, i) => (i ? [null, ...group] : group));
 
   /* The same file can be spelled with other slashes on Windows: use the listed spelling. */
   const same = items.find((it) => it && slashes(it.value) === slashes(theme));
