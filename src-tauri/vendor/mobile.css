@@ -1338,7 +1338,7 @@ body::before {
 .doc-footer {
   max-width: none;
   margin-top: 3.5rem;
-  padding-top: 1.5rem;
+  padding-top: 1rem;
   border-top: 2px solid var(--line);
   font-size: .88rem;
   color: var(--muted);
