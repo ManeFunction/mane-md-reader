@@ -198,7 +198,7 @@
 
   /** Same alert blocks as mane-md-page.js makes, built before the comparison. */
   function wrapAlerts(tree) {
-    tree.querySelectorAll("h2.is-alert, h3.is-alert").forEach((heading) => {
+    tree.querySelectorAll(":is(h2, h3, h4, h5, h6).is-alert").forEach((heading) => {
       const wrap = tree.ownerDocument.createElement("section");
       wrap.className = "alert-block";
       wrap.setAttribute("aria-label", "Alert");
@@ -207,8 +207,8 @@
       let node = wrap.nextSibling;
       while (node) {
         if (node.nodeType === 1) {
-          if (node.tagName === "HR" || node.tagName === "H2") break;
-          if (heading.tagName === "H3" && node.tagName === "H3") break;
+          if (node.tagName === "HR") break;
+          if (/^H[1-6]$/.test(node.tagName) && node.tagName <= heading.tagName) break;
           if (node.classList.contains("alert-block")) break;
         }
         const next = node.nextSibling;
@@ -327,7 +327,7 @@
     el.querySelectorAll = (selector) =>
       [...Element.prototype.querySelectorAll.call(el, selector)].filter((node) => {
         if (node.tagName === "IMG") return !ready.has(node);
-        if (/^H[23]$/.test(node.tagName)) return !(node.parentNode.className === "alert-block");
+        if (/^H[2-6]$/.test(node.tagName)) return !(node.parentNode.className === "alert-block");
         return true;
       });
     el.addEventListener("error", (e) => broken.add(e.target), true);

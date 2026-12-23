@@ -414,7 +414,7 @@ body {
   border-top: 0;
 }
 
-/* ——— Alert sections ({alert} on ## / ###) ——— */
+/* ——— Alert sections ({alert} on ## and lower) ——— */
 
 .doc-content .alert-block {
   margin: 0 0 2rem;
@@ -430,12 +430,14 @@ body {
 }
 
 .doc-content .alert-block h2::before,
-.doc-content .alert-block h3::before {
+.doc-content .alert-block h3::before,
+.doc-content .alert-block > .is-alert::before {
   content: "[!] ";
   color: var(--red);
 }
 
-.doc-content .alert-block h3 {
+.doc-content .alert-block h3,
+.doc-content .alert-block > :is(h4, h5, h6).is-alert {
   margin: 0 0 .75rem;
   color: var(--red-soft);
 }

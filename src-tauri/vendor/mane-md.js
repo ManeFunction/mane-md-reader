@@ -285,19 +285,22 @@
         if (level === 1) {
           return ""; // page H1 comes from frontmatter
         }
-        if (level > 3) {
-          return `<h${level}>${text}</h${level}>`;
-        }
 
-        // ## {alert} Title
+        // ## {alert} Title, on any level from ## down
         const isAlert = /^\s*\{alert\}\s*/i.test(text);
         if (isAlert) {
           text = text.replace(/^\s*\{alert\}\s*/i, "");
         }
 
+        const alertClass = isAlert ? ' class="is-alert"' : "";
+
+        // #### and lower stay out of the outline, so they get no id.
+        if (level > 3) {
+          return `<h${level}${alertClass}>${text}</h${level}>`;
+        }
+
         // Block bodies render before the text around them, so the id is filled in later.
         const index = headings.push({ level, html: text, alert: isAlert }) - 1;
-        const alertClass = isAlert ? ' class="is-alert"' : "";
         return `<h${level} id="${HEADING_OPEN}${index}${HEADING_CLOSE}"${alertClass}>${text}</h${level}>`;
       };
 

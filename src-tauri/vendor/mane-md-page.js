@@ -245,13 +245,13 @@
 
     /**
      * Wraps headings marked with {alert} (+ following content until next same-or-higher
-     * heading or HR) in the red alert block. Works on ## and ###.
+     * heading or HR) in the red alert block. Works on every level from ## down.
      *
      * ## {alert} Disclaimer
-     * ### {alert} Risk note
+     * #### {alert} Risk note
      */
     function wrapAlertSections() {
-      const headings = [...els.content.querySelectorAll("h2.is-alert, h3.is-alert")];
+      const headings = [...els.content.querySelectorAll(":is(h2, h3, h4, h5, h6).is-alert")];
 
       headings.forEach((heading) => {
         const wrap = document.createElement("section");
@@ -265,8 +265,8 @@
           if (node.nodeType === 1) {
             const tag = node.tagName;
             if (tag === "HR") break;
-            if (tag === "H2") break;
-            if (heading.tagName === "H3" && tag === "H3") break;
+            // "H2" < "H3" < ...: a heading of the same or a higher level ends the section.
+            if (/^H[1-6]$/.test(tag) && tag <= heading.tagName) break;
             if (node.classList && node.classList.contains("alert-block")) break;
           }
           const current = node;
