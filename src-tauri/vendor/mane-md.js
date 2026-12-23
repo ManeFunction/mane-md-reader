@@ -3,8 +3,8 @@
  * Copyright (c) 2026 Ilia Petrov-Komotskii (Mane Function). MIT License.
  *
  * Renders a *.mane.md file into a page: GitHub-flavored Markdown (via marked) plus
- * :::row, :::side, :::tree, :::spoiler, :::video [{loop}] blocks, {{dim}} text,
- * {color} tokens and "## {alert} Title" headings. The full syntax is in docs/syntax.md.
+ * :::row, :::side [{left|right}], :::tree, :::spoiler, :::video [{loop}] blocks,
+ * {{dim}} text, {color} tokens and "## {alert} Title" headings. The full syntax is in docs/syntax.md.
  *
  * Browser: <script src="mane-md.js" data-src="content.mane.md"></script> renders the
  * page on load (data-src defaults to content.mane.md; data-manual turns that off, then
@@ -172,6 +172,7 @@
 
   /** Known {options} on a block's opening line. */
   const VIDEO_OPTIONS = new Set(["loop"]);
+  const SIDE_OPTIONS = new Set(["left", "right"]);
   const NO_OPTIONS = new Set();
 
   function parseBlockOptions(text, known, block) {
@@ -518,9 +519,10 @@
      * :::
      *
      * Optional color at the end of the first line: Problem | images/hub.png {red}
+     * Options on the opening line: :::side {left|right} picks the screenshot's side (left by default).
      */
     function sideBlock(text, body) {
-      blockOptions(text, NO_OPTIONS, "side");
+      const options = blockOptions(text, SIDE_OPTIONS, "side");
       const parts = splitHead(body);
       if (!parts) return null;
 
@@ -532,7 +534,9 @@
       const caption = head.label || "Screenshot";
       const textInner = parts.rest ? renderFragment(parts.rest) : "";
 
-      return `<div class="shot-side${colorAttrs(color)}><figure class="shot-side-media">${mediaElement(head.src, caption, caption)}</figure><div class="shot-side-text">${labelSpan(head.label)}<div class="shot-side-body">${textInner}</div></div></div>`;
+      const right = options.has("right") ? " is-right" : "";
+
+      return `<div class="shot-side${right}${colorAttrs(color)}><figure class="shot-side-media">${mediaElement(head.src, caption, caption)}</figure><div class="shot-side-text">${labelSpan(head.label)}<div class="shot-side-body">${textInner}</div></div></div>`;
     }
 
     /**

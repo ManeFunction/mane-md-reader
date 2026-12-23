@@ -1029,6 +1029,12 @@ body {
   border-bottom: 1px solid var(--text);
 }
 
+/* :::side {right}: the screenshot goes after the text */
+.doc-content .shot-side.is-right {
+  flex-direction: row-reverse;
+  justify-content: space-between;
+}
+
 .doc-content .shot-side.has-color {
   border-top: 4px solid var(--item-color);
 }
@@ -1098,7 +1104,8 @@ body {
     overflow-x: auto;
   }
 
-  .doc-content .shot-side {
+  .doc-content .shot-side,
+  .doc-content .shot-side.is-right {
     flex-direction: column;
   }
 

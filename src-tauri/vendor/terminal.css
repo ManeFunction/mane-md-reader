@@ -979,6 +979,12 @@ body {
   background: var(--panel);
 }
 
+/* :::side {right}: the screenshot goes after the text */
+.doc-content .shot-side.is-right {
+  flex-direction: row-reverse;
+  justify-content: space-between;
+}
+
 .doc-content .shot-side.has-color {
   border-color: color-mix(in srgb, var(--item-color) 45%, var(--line));
 }
@@ -1062,7 +1068,8 @@ body {
 }
 
 @media (max-width: 720px) {
-  .doc-content .shot-side {
+  .doc-content .shot-side,
+  .doc-content .shot-side.is-right {
     flex-wrap: wrap;
     flex-direction: column;
   }
