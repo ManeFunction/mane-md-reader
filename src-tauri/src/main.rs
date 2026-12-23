@@ -53,6 +53,9 @@ fn file_mtime(path: String) -> Option<u64> {
     Some(modified.duration_since(UNIX_EPOCH).ok()?.as_millis() as u64)
 }
 
+/// Embedded themes, always in the picker.
+const BUILT_IN_THEMES: [&str; 3] = ["paper.css", "terminal.css", "mobile.css"];
+
 /// Stylesheets next to the document, offered as preview themes (the built-in ones excluded).
 #[tauri::command]
 fn list_themes(dir: String) -> Vec<String> {
@@ -62,7 +65,7 @@ fn list_themes(dir: String) -> Vec<String> {
                 .flatten()
                 .filter(|e| e.path().is_file())
                 .map(|e| e.file_name().to_string_lossy().into_owned())
-                .filter(|n| n.to_lowercase().ends_with(".css") && n != "paper.css" && n != "terminal.css")
+                .filter(|n| n.to_lowercase().ends_with(".css") && !BUILT_IN_THEMES.contains(&n.as_str()))
                 .collect()
         })
         .unwrap_or_default();

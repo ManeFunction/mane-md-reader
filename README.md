@@ -28,9 +28,10 @@ system already has: WebKitGTK on Linux, WKWebView on macOS and WebView2 on Windo
 
 **Themes**
 
-- The default one is the built-in `paper.css`, the same as in mane-md, and `terminal.css` is built in too. The picker
-  also lists every `.css` file next to the document, and with **Select…** you can take one from anywhere (the last 10 of
-  them stay in the list).
+- The default one is the built-in `paper.css`, the same as in mane-md, and `terminal.css` and `mobile.css` are built in too.
+  The picker also lists every `.css` file next to the document, and with **Select…** you can take one from anywhere (the
+  last 10 of them stay in the list).
+- `mobile.css` takes its pixel fonts from Google Fonts, so without internet it shows regular system fonts instead.
 - A theme completely replaces `paper.css`, the same way as on a page that links only that stylesheet. So if yours is
   made to go on top of `paper.css`, `@import` it first.
 - Every recent file remembers its theme. If a file doesn't have one yet, it opens in the theme you are already using.
@@ -73,7 +74,8 @@ let CI do both).
 ## Updating the renderer
 
 The app doesn't download mane-md, it has its own copies of `mane-md.js`, `mane-md-page.js`, `paper.css`,
-`terminal.css` and `marked` in `src-tauri/vendor/`, and they are built into the app. So after changing mane-md, you need to copy them again:
+`terminal.css`, `mobile.css` and `marked` in `src-tauri/vendor/`, and they are built into the app. So after changing
+mane-md, you need to copy them again:
 
 ```sh
 npm run sync-mane-md                            # takes mane-md from ../inkedkettle/mane-md

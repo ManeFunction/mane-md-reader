@@ -221,8 +221,11 @@ const MAX_PICKED = 10;
 const SELECT_VALUE = "__select__";
 const CSS_FILTERS = [{ name: "Stylesheet", extensions: ["css"] }];
 
-/* A theme is the absolute path of a stylesheet, "" for the built-in paper.css, or TERMINAL for the other built-in one. */
-const TERMINAL = "builtin:terminal.css";
+/* A theme is the absolute path of a stylesheet, "" for the built-in paper.css, or one of BUILT_IN: { theme: URL on the preview origin }. */
+const BUILT_IN = {
+  "builtin:terminal.css": "/__mane__/terminal.css",
+  "builtin:mobile.css": "/__mane__/mobile.css",
+};
 let currentTheme = "";
 
 const slashes = (p) => p.replace(/\\/g, "/");
@@ -263,7 +266,7 @@ function rememberTheme() {
 
 /** The dropdown's items for a document, and the first of the wanted themes that still exists. */
 async function findThemes(path, wanted) {
-  const isBuiltIn = (p) => p === "" || p === TERMINAL;
+  const isBuiltIn = (p) => p === "" || Object.hasOwn(BUILT_IN, p);
   const exists = async (p) => (await mtimeOf(p)) !== null;
   let theme = "";
   for (const candidate of wanted) {
@@ -290,7 +293,7 @@ async function findThemes(path, wanted) {
   const item = (p) => ({ label: fileName(p), value: p, title: p });
   const items = [
     { label: "paper.css", value: "", title: "The built-in paper.css, the default look" },
-    { label: "terminal.css", value: TERMINAL, title: "The built-in terminal.css" },
+    ...Object.keys(BUILT_IN).map((p) => ({ label: fileName(BUILT_IN[p]), value: p, title: `The built-in ${fileName(BUILT_IN[p])}` })),
     ...inFolder.map(item),
   ];
   if (others.length) items.push(null, ...others.map(item));
@@ -306,13 +309,13 @@ function setTheme(theme) {
   currentTheme = theme;
   themeMenu.select(theme);
   /* On the button only: a title on the dropdown would show on every item without its own. */
-  els.theme.querySelector(".dropdown-button").title = theme === TERMINAL ? "" : theme;
+  els.theme.querySelector(".dropdown-button").title = Object.hasOwn(BUILT_IN, theme) ? "" : theme;
 }
 
 /** The theme's stylesheet URL on the preview origin; "" for none. */
 function themeHref() {
   if (!currentTheme) return "";
-  if (currentTheme === TERMINAL) return "/__mane__/terminal.css";
+  if (Object.hasOwn(BUILT_IN, currentTheme)) return BUILT_IN[currentTheme];
   /* The preview serves any .css from disk at its own path, so its fonts and images resolve too. */
   return "/" + currentTheme.split(/[\\/]/).filter(Boolean).map(encodeURIComponent).join("/");
 }

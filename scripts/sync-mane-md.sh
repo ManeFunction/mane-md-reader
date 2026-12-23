@@ -9,7 +9,7 @@ src=${MANE_MD_DIR:-"$here/../inkedkettle/mane-md"}
 dst="$here/src-tauri/vendor"
 [ -f "$src/mane-md.js" ] || { echo "mane-md not found at $src (set MANE_MD_DIR)" >&2; exit 1; }
 mkdir -p "$dst"
-cp "$src/mane-md.js" "$src/mane-md-page.js" "$src/paper.css" "$src/example/terminal.css" "$dst/"
+cp "$src/mane-md.js" "$src/mane-md-page.js" "$src/paper.css" "$src/example/terminal.css" "$src/example/mobile.css" "$dst/"
 cp "$src/LICENSE" "$dst/LICENSE.mane-md"
 if [ -f "$src/node_modules/marked/lib/marked.umd.js" ]; then
   cp "$src/node_modules/marked/lib/marked.umd.js" "$dst/marked.umd.js"
