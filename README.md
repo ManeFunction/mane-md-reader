@@ -1,26 +1,43 @@
 # Mane MD Reader
 
-A small desktop editor for Mane MarkDown (`*.mane.md`) files: the text on the left, the rendered page on the right.
-The preview runs the real [mane-md](https://github.com/ManeFunction/mane-md) renderer and stylesheet, so it looks
-exactly like the published page, images and videos included. It needs no web server and works offline.
+A small desktop editor for Mane MarkDown (`*.mane.md`) files: you write the text on the left and see the rendered page
+on the right. The preview runs the real [mane-md](https://github.com/ManeFunction/mane-md) renderer, not an imitation of
+it, so with the same stylesheet you see the same page you are going to publish, with images and videos. It doesn't need
+a web server and works offline.
 
-Built with [Tauri 2](https://tauri.app): the app uses the system's own web engine (WebKitGTK on Linux, WKWebView on
-macOS, WebView2 on Windows) and ships no browser of its own.
+It's built with [Tauri 2](https://tauri.app), so there is no bundled browser inside. The app uses the web engine your
+system already has: WebKitGTK on Linux, WKWebView on macOS and WebView2 on Windows.
 
 ## Features
 
-- Editor with Markdown highlighting, line numbers, search (Ctrl+F) and undo (CodeMirror 6).
-- Live preview, re-rendered as you type. Relative paths such as `images/shot.png` resolve next to the file.
-- The preview follows the caret: entering another section scrolls the preview to it. Double-click the preview to
-  jump the editor to that section.
-- Theme picker: any `.css` file next to the document, or one picked with Select…, replaces `terminal.css` in the preview, as on a page that links only that stylesheet. A theme made to go on top of `terminal.css` should `@import` it first.
-  **Select…** picks a stylesheet from anywhere; the last 10 picked files stay in the list.
-  Each recent file remembers its theme; a file without one opens in the theme already in use.
-- Notices changes made by other programs: reloads the file when you have no unsaved edits, otherwise asks.
-- Asks before closing or opening another file with unsaved changes. Saves write a temporary file, then replace the
-  original.
-- **File → Recent** lists the last 10 files; ones that were moved or deleted drop off the list.
+**Editor**
+
+- Markdown highlighting, line numbers, search (Ctrl+F) and undo, all of that is CodeMirror 6.
+- If another program changes the file, the reader notices it. It just reloads the file when you have no unsaved edits, and
+  asks you what to do when you have some.
+- It asks before closing or opening another file if you have unsaved changes. Saving writes a temporary file first and
+  then replaces the original, so a failed save can't leave you with half of a document.
+
+**Preview**
+
+- It updates while you type, and relative paths like `images/shot.png` are resolved next to the file.
+- It follows the caret: move to another section, and the preview scrolls there. It works the other way too, double-click
+  the preview to jump to that section in the editor.
+- The switch at the top shows the editor, the preview or both. A file passed on the command line opens in the
+  preview only.
+
+**Themes**
+
+- The default one is the built-in `terminal.css`. The picker also lists every `.css` file next to the document, and with
+  **Select…** you can take one from anywhere (the last 10 of them stay in the list).
+- A theme completely replaces `terminal.css`, the same way as on a page that links only that stylesheet. So if yours is
+  made to go on top of `terminal.css`, `@import` it first.
+- Every recent file remembers its theme. If a file doesn't have one yet, it opens in the theme you are already using.
+
+**Files**
+
 - Drag a file onto the window to open it, or pass it on the command line: `mane-md-reader notes.mane.md`.
+- **File → Recent** keeps the last 10 files. The ones you moved or deleted disappear from the list.
 
 | Shortcut | Action |
 |---|---|
@@ -28,14 +45,14 @@ macOS, WebView2 on Windows) and ships no browser of its own.
 | Ctrl+O | Open |
 | Ctrl+S | Save |
 | Ctrl+Shift+S | Save as |
-| Ctrl+R | Refresh the preview: rebuild the whole page |
+| Ctrl+R | Refresh the preview (rebuilds the whole page) |
 
 On macOS use Cmd instead of Ctrl.
 
 ## Building
 
-You need [Rust](https://rustup.rs), Node.js 20+ and the
-[Tauri system dependencies](https://tauri.app/start/prerequisites/) for your OS. On Fedora:
+First of all, you need [Rust](https://rustup.rs), Node.js 20+ and the
+[Tauri system dependencies](https://tauri.app/start/prerequisites/) for your OS. For example, on Fedora:
 
 ```sh
 sudo dnf install webkit2gtk4.1-devel libsoup3-devel librsvg2-devel openssl-devel
@@ -49,33 +66,33 @@ npm run tauri dev      # run with hot reload
 npm run tauri build    # release build and installers in src-tauri/target/release/bundle
 ```
 
-Builds are per OS: build the Windows version on Windows and the macOS version on a Mac (or in CI).
+You can only build for the OS you are on, so the Windows version needs Windows and the macOS version needs a Mac (or
+let CI do both).
 
 ## Updating the renderer
 
-`src-tauri/vendor/` holds copies of `mane-md.js`, `mane-md-page.js`, `terminal.css` and `marked`, built into the app.
-After changing mane-md, copy them again:
+The app doesn't download mane-md, it has its own copies of `mane-md.js`, `mane-md-page.js`, `terminal.css` and `marked`
+in `src-tauri/vendor/`, and they are built into the app. So after changing mane-md, you need to copy them again:
 
 ```sh
-npm run sync-mane-md                            # mane-md at ../inkedkettle/mane-md
+npm run sync-mane-md                            # takes mane-md from ../inkedkettle/mane-md
 MANE_MD_DIR=/path/to/mane-md npm run sync-mane-md
 ```
 
 ## How it works
 
-- `src/main.js` is the editor window. It sends the text to the preview iframe with `postMessage`.
-- The iframe loads from the `mmd://` protocol (`http://mmd.localhost` on Windows), handled in
-  `src-tauri/src/preview.rs`. Its URL is the document's folder, so relative paths in the document load from disk.
-  Only images, videos, audio, stylesheets and fonts are served from disk.
-- `src-tauri/preview/preview-host.js` runs in the iframe: it hands the text to `ManeMD.mount()` and handles scrolling,
-  links and shortcuts.
-- Live updates are incremental: a worker parses the text, and only the parts of the page that changed are replaced, so
-  images and playing videos stay as they are.
-- On Linux, WebKitGTK plays video and audio only from `http(s)` and `blob:` addresses, so the preview fetches media
-  files once and plays them from blobs.
-- The iframe is sandboxed: content in a document cannot call the app's commands. Web links open in the default
-  browser.
+- `src/main.js` is the editor window. It sends the text to the preview, which is an iframe, with `postMessage`.
+- The iframe loads from the `mmd://` protocol (`http://mmd.localhost` on Windows), and `src-tauri/src/preview.rs` handles
+  it. The iframe's URL is the document's folder, that's why relative paths just work. Only images, videos, audio,
+  stylesheets and fonts are served from disk, so a document cannot read anything else.
+- `src-tauri/preview/preview-host.js` works inside the iframe. It passes the text to `ManeMD.mount()` and takes care of
+  scrolling, links and shortcuts.
+- Live updates are incremental: a worker parses the text, and then only the changed parts of the page are replaced.
+  Because of that, images don't reload and videos keep playing while you type.
+- WebKitGTK on Linux plays video and audio only from `http(s)` and `blob:` addresses, so the preview fetches every media
+  file once and plays it from a blob.
+- The iframe is sandboxed, so nothing in a document can call the app's commands. Web links open in your default browser.
 
 ## License
 
-MIT. The bundled mane-md and marked are MIT-licensed too (see `src-tauri/vendor/`).
+MIT. The bundled mane-md and marked are under MIT too, their licenses are in `src-tauri/vendor/`.
