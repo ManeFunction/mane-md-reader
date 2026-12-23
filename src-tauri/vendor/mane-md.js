@@ -414,7 +414,7 @@
         ? `<div class="shot-video-sound-body">${renderFragment(parts.rest).trim()}</div>`
         : "";
       const loop = options.has("loop") ? ' data-loop="1"' : "";
-      return `<figure class="shot-video-sound"><video class="shot-video-sound-el" src="${escapeAttr(head.src)}" controls playsinline${loop} preload="metadata" title="${escapeAttr(caption)}"></video><figcaption>${labelSpan(head.label)}${bodyHtml}</figcaption></figure>`;
+      return `<figure class="shot-video-sound"><div class="shot-video-sound-player"><video class="shot-video-sound-el" src="${escapeAttr(head.src)}" controls playsinline${loop} preload="metadata" title="${escapeAttr(caption)}"></video><button type="button" class="shot-video-sound-play" aria-label="Play" hidden></button></div><figcaption>${labelSpan(head.label)}${bodyHtml}</figcaption></figure>`;
     }
 
     /**

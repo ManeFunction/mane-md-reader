@@ -313,6 +313,34 @@
     }
 
     /**
+     * Our own start button on a sound video: the native one can't be styled, and WebKitGTK
+     * draws its triangle off center. Native controls take over once the video starts.
+     * Handlers are properties, so setting up the same player again doesn't stack them.
+     */
+    function setupPlayButton(video) {
+      const button = video.parentNode.querySelector(".shot-video-sound-play");
+      // A custom theme without styles for the button keeps the native one.
+      if (!button || getComputedStyle(button).position !== "absolute") return;
+
+      const update = () => {
+        const started = video.dataset.started === "1";
+        video.controls = started;
+        button.hidden = started;
+      };
+      video.onplay = () => {
+        video.dataset.started = "1";
+        update();
+      };
+      button.onclick = () => {
+        if (!video.getAttribute("src")) return; // the file is still loading
+        const play = video.play();
+        if (play && play.catch) play.catch(() => {});
+        video.focus();
+      };
+      update();
+    }
+
+    /**
      * Autoplay muted looping videos while on screen; click toggles pause/play.
      * User pause sticks until they click play again (also resets when leaving view).
      * Sound players (.shot-video-sound-el) are excluded — they use native controls.
@@ -327,6 +355,7 @@
       ];
 
       soundVideos.forEach((video) => {
+        setupPlayButton(video);
         // {loop}: restart on "ended" instead of the native loop attribute, which
         // leaves Safari with a broken (crossed-out) player.
         if (video.dataset.loop === "1") {
