@@ -435,9 +435,10 @@
   }
 
   let shown = { text: null, outline: [] }; // what the page shows now
+  let page = null; // mane-md's page code, once it runs
   const createPage = window.ManeMDPage;
-  window.ManeMDPage = (core) =>
-    createPage({
+  window.ManeMDPage = (core) => {
+    page = createPage({
       ...core,
       render(raw) {
         const result = parsed.result || core.render(raw);
@@ -447,6 +448,8 @@
         return result;
       },
     });
+    return page;
+  };
 
   /** After a render: new media is marked as set up and gets its file. */
   function setUpNewMedia() {
@@ -552,9 +555,7 @@
     const id = target ? target.id : "";
     if (id === shownId) return;
     shownId = id;
-    const el = id && document.getElementById(id);
-    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
-    else window.scrollTo({ top: 0, behavior: "smooth" });
+    if (page) page.jumpTo(id ? document.getElementById(id) : null);
   }
 
   window.addEventListener("message", (e) => {

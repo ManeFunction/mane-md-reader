@@ -102,6 +102,7 @@
       if (!pageReady) {
         setupMobileToc();
         setupLightbox();
+        setupJumps();
         pageReady = true;
       }
 
@@ -535,6 +536,87 @@
       closeMobileToc = close;
     }
 
-    return { mount };
+    /**
+     * Images and videos load as they come near the screen, and until then they take no space:
+     * those above a jump's target push it away from where the browser scrolls. So after a jump
+     * the target is held in place while the page grows, until the reader scrolls or clicks.
+     */
+    const ARRIVED = 150; // ms without scrolling: the smooth scroll is over
+    let releaseJump = () => {};
+
+    function holdJump(target) {
+      releaseJump();
+      let place = null; // the target's top in the window; null while still scrolling to it
+      let height = 0; // the content's height at that moment
+      let timer;
+
+      const topOf = () => target.getBoundingClientRect().top;
+      const heightOf = () => els.content.getBoundingClientRect().height;
+      const align = (behavior) => target.scrollIntoView({ behavior, block: "start" });
+      const arrive = () => {
+        align("instant");
+        place = topOf();
+        height = heightOf();
+      };
+      const onScroll = () => {
+        if (place === null) {
+          clearTimeout(timer);
+          timer = setTimeout(arrive, ARRIVED);
+        } else if (heightOf() === height && Math.abs(topOf() - place) > 2) {
+          // Moved, and not by the page growing (the observer handles that): a scrollbar drag
+          // or another script, which no input event tells about.
+          release();
+        }
+      };
+      const resize = new ResizeObserver(() => {
+        if (!target.isConnected) release();
+        else if (place === null) align("auto"); // smooth if the theme says so
+        else arrive();
+      });
+      const inputs = ["wheel", "touchstart", "pointerdown", "keydown"];
+      const release = () => {
+        clearTimeout(timer);
+        resize.disconnect();
+        window.removeEventListener("scroll", onScroll);
+        inputs.forEach((type) => window.removeEventListener(type, release, true));
+        releaseJump = () => {};
+      };
+
+      releaseJump = release;
+      window.addEventListener("scroll", onScroll, { passive: true });
+      inputs.forEach((type) => window.addEventListener(type, release, { capture: true, passive: true }));
+      timer = setTimeout(arrive, ARRIVED);
+      resize.observe(els.content);
+    }
+
+    /** Scrolls to an element and holds it there; without one, to the top of the page. */
+    function jumpTo(target) {
+      releaseJump();
+      if (!target) {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
+      target.scrollIntoView({ behavior: "smooth", block: "start" });
+      holdJump(target);
+    }
+
+    /** Links to a place on this page: the browser scrolls there itself, then it is held. */
+    function setupJumps() {
+      document.addEventListener("click", (e) => {
+        if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+        const link = e.target.closest && e.target.closest('a[href^="#"]');
+        if (!link) return;
+        let id = link.getAttribute("href").slice(1);
+        try {
+          id = decodeURIComponent(id);
+        } catch {
+          // a stray %: the id as it is written
+        }
+        const target = document.getElementById(id);
+        if (target) holdJump(target);
+      });
+    }
+
+    return { mount, jumpTo };
   };
 })(window);
