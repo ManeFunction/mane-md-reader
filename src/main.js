@@ -209,7 +209,8 @@ const MAX_PICKED = 10;
 const SELECT_VALUE = "__select__";
 const CSS_FILTERS = [{ name: "Stylesheet", extensions: ["css"] }];
 
-/* A theme is the absolute path of a stylesheet, or "" for the built-in terminal.css. */
+/* A theme is the absolute path of a stylesheet, "" for the built-in paper.css, or TERMINAL for the other built-in one. */
+const TERMINAL = "builtin:terminal.css";
 let currentTheme = "";
 
 const slashes = (p) => p.replace(/\\/g, "/");
@@ -250,11 +251,12 @@ function rememberTheme() {
 
 /** The dropdown's items for a document, and the first of the wanted themes that still exists. */
 async function findThemes(path, wanted) {
+  const isBuiltIn = (p) => p === "" || p === TERMINAL;
   const exists = async (p) => (await mtimeOf(p)) !== null;
   let theme = "";
   for (const candidate of wanted) {
     if (typeof candidate !== "string") continue;
-    if (candidate && !(await exists(candidate))) continue;
+    if (!isBuiltIn(candidate) && !(await exists(candidate))) continue;
     theme = candidate;
     break;
   }
@@ -267,14 +269,18 @@ async function findThemes(path, wanted) {
   const others = [];
   /* The theme itself may come from another document's folder: list it too, so the dropdown can show it. */
   for (const p of [theme, ...pickedThemes()]) {
-    if (!p || listed.has(slashes(p)) || !(await exists(p))) continue;
+    if (isBuiltIn(p) || listed.has(slashes(p)) || !(await exists(p))) continue;
     listed.add(slashes(p));
     others.push(p);
   }
 
   /* Items: { label, value, title, hint } or null for a separator. */
   const item = (p) => ({ label: fileName(p), value: p, title: p });
-  const items = [{ label: "terminal.css", value: "", title: "The built-in terminal.css" }, ...inFolder.map(item)];
+  const items = [
+    { label: "paper.css", value: "", title: "The built-in paper.css, the default look" },
+    { label: "terminal.css", value: TERMINAL, title: "The built-in terminal.css" },
+    ...inFolder.map(item),
+  ];
   if (others.length) items.push(null, ...others.map(item));
   items.push(null, { label: "Select…", value: SELECT_VALUE, title: "Pick any .css file" });
 
@@ -288,12 +294,13 @@ function setTheme(theme) {
   currentTheme = theme;
   themeMenu.select(theme);
   /* On the button only: a title on the dropdown would show on every item without its own. */
-  els.theme.querySelector(".dropdown-button").title = theme;
+  els.theme.querySelector(".dropdown-button").title = theme === TERMINAL ? "" : theme;
 }
 
 /** The theme's stylesheet URL on the preview origin; "" for none. */
 function themeHref() {
   if (!currentTheme) return "";
+  if (currentTheme === TERMINAL) return "/__mane__/terminal.css";
   /* The preview serves any .css from disk at its own path, so its fonts and images resolve too. */
   return "/" + currentTheme.split(/[\\/]/).filter(Boolean).map(encodeURIComponent).join("/");
 }
@@ -487,7 +494,7 @@ function createDropdown(root, onChoose, onOpen = () => {}) {
     select(value) {
       selected = value;
       const item = items.find((it) => it && it.value === value);
-      label.textContent = item ? item.label : "terminal.css";
+      label.textContent = item ? item.label : "paper.css";
       if (!menu.hidden) render();
     },
   };

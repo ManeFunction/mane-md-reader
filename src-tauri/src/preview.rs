@@ -26,6 +26,7 @@ const PREVIEW_HTML: &[u8] = include_bytes!("../preview/preview.html");
 const ASSETS: &[(&str, &[u8], &str)] = &[
     ("mane-md.js", include_bytes!("../vendor/mane-md.js"), "text/javascript"),
     ("mane-md-page.js", include_bytes!("../vendor/mane-md-page.js"), "text/javascript"),
+    ("paper.css", include_bytes!("../vendor/paper.css"), "text/css"),
     ("terminal.css", include_bytes!("../vendor/terminal.css"), "text/css"),
     ("marked.umd.js", include_bytes!("../vendor/marked.umd.js"), "text/javascript"),
     ("preview-host.js", include_bytes!("../preview/preview-host.js"), "text/javascript"),

@@ -53,7 +53,7 @@ fn file_mtime(path: String) -> Option<u64> {
     Some(modified.duration_since(UNIX_EPOCH).ok()?.as_millis() as u64)
 }
 
-/// Stylesheets next to the document, offered as preview themes (terminal.css itself excluded).
+/// Stylesheets next to the document, offered as preview themes (the built-in ones excluded).
 #[tauri::command]
 fn list_themes(dir: String) -> Vec<String> {
     let mut names: Vec<String> = fs::read_dir(dir)
@@ -62,7 +62,7 @@ fn list_themes(dir: String) -> Vec<String> {
                 .flatten()
                 .filter(|e| e.path().is_file())
                 .map(|e| e.file_name().to_string_lossy().into_owned())
-                .filter(|n| n.to_lowercase().ends_with(".css") && n != "terminal.css")
+                .filter(|n| n.to_lowercase().ends_with(".css") && n != "paper.css" && n != "terminal.css")
                 .collect()
         })
         .unwrap_or_default();

@@ -1,6 +1,6 @@
 /*!
- * Mane MarkDown v1.0.0 styles (https://github.com/ManeFunction/mane-md). MIT License.
- * The default look: a plain terminal with monospace text, flat panels and TUI-style borders.
+ * Mane MarkDown terminal styles (https://github.com/ManeFunction/mane-md). MIT License.
+ * An example of a custom look, used in place of paper.css: a plain terminal with monospace text, flat panels and TUI-style borders.
  * Every color, font and size is a custom property in :root; override them in your own
  * stylesheet, loaded after this one. {name} colors in content use --color-name.
  */
@@ -891,6 +891,54 @@ body {
   background: #000;
 }
 
+.doc-content .shot-video-sound-player {
+  position: relative;
+}
+
+/* Start button: covers the whole video, the circle and the triangle are drawn in its middle. */
+.doc-content .shot-video-sound-play {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.doc-content .shot-video-sound-play::before,
+.doc-content .shot-video-sound-play::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.doc-content .shot-video-sound-play::before {
+  width: 4rem;
+  height: 4rem;
+  border: 2px solid rgba(255, 255, 255, .7);
+  border-radius: 50%;
+  background: rgba(32, 32, 32, .7);
+}
+
+.doc-content .shot-video-sound-play:hover::before {
+  border-color: #fff;
+  background: rgba(32, 32, 32, .9);
+}
+
+/* A third of the width, not a half: the triangle's center of mass sits in the circle's center. */
+.doc-content .shot-video-sound-play::after {
+  width: 1.3rem;
+  height: 1.5rem;
+  background: #fff;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+  transform: translate(-33.333%, -50%);
+}
+
 .doc-content .shot-video-sound figcaption {
   display: flex;
   flex-direction: column;
@@ -1114,10 +1162,25 @@ body {
   border: var(--border-bright);
   background: var(--panel);
   color: var(--text);
-  font-family: var(--font-mono);
-  font-size: 1.3rem;
-  line-height: 1;
+  font-size: 0;
   cursor: pointer;
+}
+
+/* The cross is drawn: the "×" glyph sits off center, differently in every font. */
+.lightbox-close::before,
+.lightbox-close::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 1rem;
+  height: 0;
+  margin: auto;
+  border-top: 2px solid currentColor;
+  transform: rotate(45deg);
+}
+
+.lightbox-close::after {
+  transform: rotate(-45deg);
 }
 
 .lightbox-close:hover {

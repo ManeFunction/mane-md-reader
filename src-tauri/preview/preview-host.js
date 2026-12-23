@@ -5,7 +5,7 @@
  * In:  { type: "render", text, fresh }  re-render; fresh: another file, start at the top
  *      { type: "reveal", line }   scroll to the section that holds this source line
  * The page URL's ?theme= is a stylesheet, relative to the document, used instead of
- * terminal.css; changing the theme loads a new page, so no old rules linger.
+ * paper.css; changing the theme loads a new page, so no old rules linger.
  * Out: { type: "ready" }          the page loaded and waits for text
  *      { type: "rendered", ms }   the last text is on the page; ms: how long it took
  *      { type: "place", line }    scrolled: the source line of the section at the top
@@ -17,7 +17,7 @@
   "use strict";
 
   /* This script runs in <head> right after the stylesheet <link>s, so the theme applies before the
-     first paint. A theme is a whole stylesheet, as on its own page: it replaces terminal.css. */
+     first paint. A theme is a whole stylesheet, as on its own page: it replaces paper.css. */
   const themeHref = new URLSearchParams(location.search).get("theme");
   if (themeHref) {
     const link = document.getElementById("mane-theme");

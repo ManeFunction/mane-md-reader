@@ -1,0 +1,1303 @@
+/*!
+ * Mane MarkDown v1.0.0 styles (https://github.com/ManeFunction/mane-md). MIT License.
+ * The default look: a newspaper with yellowish paper, big serif headlines and text in as many
+ * columns as fit the width. Every color, font and size is a custom property in :root; override
+ * them in your own stylesheet, loaded after this one. {name} colors in content use --color-name.
+ */
+
+:root {
+  --void: #f7edd0;
+  --desk: #e4d8bb;
+  --panel: #efe5cb;
+  --panel-2: #ebe0c3;
+  --panel-raised: #faf4e4;
+  --line: #cbbd9a;
+  --line-bright: #7d705a;
+  --text: #1d1912;
+  --text-soft: #373024;
+  --muted: #665b47;
+  --dim: #817459;
+  --epic: #2b241b;
+  --epic-deep: #15110b;
+  --gold: #84600c;
+  --gold-deep: #644806;
+  --cyan: #1c5a72;
+  --magenta: #6c3a82;
+  --red: #a0211a;
+  --red-deep: #7a1510;
+  --red-line: #cf9a88;
+  --red-panel: #f5dfcc;
+  --red-soft: #6e1b15;
+  --green: #2f6936;
+  --on-accent: #f8f2e2;
+
+  /* Mane MarkDown palette: {name} in content uses --color-name. Add your own here. */
+  --color-red: var(--red);
+  --color-green: var(--green);
+  --color-gold: var(--gold);
+  --color-cyan: var(--cyan);
+  --color-purple: var(--magenta);
+  --border: 1px solid var(--line);
+  --border-bright: 1px solid var(--line-bright);
+  --rule-double: 4px double var(--text);
+  --radius: 0;
+  --toc-width: 17rem;
+  --content-max: 76rem;
+  --rail-pad: clamp(1rem, 4vw, 3rem);
+
+  /* Text columns: as many of this width as fit, one on a phone. */
+  --column-width: 21rem;
+  --column-gap: 2.5rem;
+
+  /* Paper grain; set to none for a flat page. */
+  --paper-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .26 0 0 0 0 .1 0 0 0 .1 0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E");
+
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --font-display: "Times New Roman", Times, Tinos, "Liberation Serif", "Nimbus Roman", serif;
+  --font-body: Georgia, Gelasio, "Times New Roman", Tinos, "Liberation Serif", serif;
+  --font-small: var(--font-body);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 1.5rem;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 1rem;
+  line-height: 1.55;
+  background: var(--desk);
+}
+
+::selection {
+  background: var(--epic);
+  color: var(--on-accent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+
+.page-shell {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--toc-width) minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+/* ——— TOC ——— */
+
+.toc-panel {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.5rem 1.15rem;
+  border-right: var(--border);
+  background: var(--panel) var(--paper-grain);
+  overflow: hidden;
+}
+
+.toc-brand {
+  padding: .75rem 0;
+  border-top: var(--rule-double);
+  border-bottom: 1px solid var(--text);
+  text-align: center;
+}
+
+.toc-kicker {
+  margin: 0 0 .25rem;
+  font-size: .72rem;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.toc-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  font-weight: 700;
+  line-height: 1.15;
+  overflow-wrap: break-word;
+  color: var(--text);
+}
+
+.toc-nav {
+  flex: 1;
+  overflow-y: auto;
+  padding-right: .25rem;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-bright) transparent;
+}
+
+.toc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.toc-list a {
+  display: block;
+  padding: .3rem .5rem;
+  border-bottom: 1px dotted var(--line);
+  color: var(--text-soft);
+  text-decoration: none;
+  font-size: .9rem;
+  line-height: 1.35;
+}
+
+/* Some fonts sit high in their line: center by the capitals, whichever font is used. */
+@supports (text-box: trim-both cap alphabetic) {
+  .toc-list a {
+    padding-block: calc(.3rem + .34em);
+    text-box: trim-both cap alphabetic;
+  }
+}
+
+.toc-list a:hover {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.toc-list a.is-active {
+  background: var(--epic);
+  color: var(--on-accent);
+}
+
+.toc-list .toc-h3 a {
+  padding-left: 1.4rem;
+  font-size: .84rem;
+  font-style: italic;
+  color: var(--muted);
+}
+
+.toc-list .toc-h3 a.is-active {
+  color: var(--on-accent);
+}
+
+.toc-list .toc-alert a {
+  color: var(--red);
+}
+
+.toc-list .toc-alert a.is-active {
+  background: var(--red);
+  color: var(--on-accent);
+}
+
+.toc-hint {
+  margin: 0;
+  padding: .7rem 0 0;
+  border-top: 1px solid var(--text);
+  font-size: .78rem;
+  font-style: italic;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.toc-hint code {
+  font-family: var(--font-mono);
+  font-style: normal;
+}
+
+.toc-hint a {
+  color: var(--cyan);
+}
+
+/* ——— Main ——— */
+
+.main-column {
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+}
+
+.main-rail {
+  width: 100%;
+  max-width: calc(var(--content-max) + (var(--rail-pad) * 2));
+  min-height: 100vh;
+  padding: 2rem var(--rail-pad) 4rem;
+  background: var(--void) var(--paper-grain);
+  box-shadow: 0 0 1.5rem rgba(70, 50, 15, .22);
+}
+
+/* The masthead: dateline between rules, the title, the intro. */
+.doc-header {
+  container-type: inline-size;
+  margin-bottom: 2rem;
+  padding-bottom: 1.25rem;
+  border-bottom: var(--rule-double);
+  text-align: center;
+}
+
+.doc-meta {
+  margin: 0 0 1.75rem;
+  padding: .4rem 0;
+  border-top: 3px solid var(--text);
+  border-bottom: 1px solid var(--text);
+  font-size: .78rem;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--text-soft);
+}
+
+.doc-heading {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(2.5rem, 9cqi, 5.75rem);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -.02em;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+  color: var(--text);
+}
+
+.doc-lede {
+  margin: 1rem auto 0;
+  max-width: 46rem;
+  font-size: 1.15rem;
+  font-style: italic;
+  line-height: 1.45;
+  text-wrap: balance;
+  color: var(--text-soft);
+}
+
+.doc-meta:empty,
+.doc-meta[hidden],
+.doc-lede:empty,
+.doc-lede[hidden] {
+  display: none;
+}
+
+.loading-state,
+.error-state {
+  column-span: all;
+  padding: 1.25rem;
+  border: 1px dashed var(--line-bright);
+  color: var(--muted);
+}
+
+.error-state {
+  border-color: var(--red);
+  color: var(--red-soft);
+}
+
+/* ——— Columns ———
+ * Text, lists, quotes and single images flow in columns. Headings and wide blocks go across
+ * the page and start the columns again, so a column is never longer than its section and
+ * the headings stay in order from top to bottom.
+ */
+
+.doc-content,
+.doc-content .alert-block,
+.doc-content .spoiler-body {
+  columns: var(--column-width);
+  column-gap: var(--column-gap);
+  column-rule: 1px solid var(--line);
+  orphans: 3;
+  widows: 3;
+}
+
+:is(.doc-content, .alert-block, .spoiler-body) > :is(
+  h2, h3, h4, h5, h6, hr, pre, table,
+  .alert-block, .shot-trio, .shot-side, .shot-video-sound, .tree-view, .spoiler
+) {
+  column-span: all;
+}
+
+/* A single paragraph or list between two of those is too short to split: it stays whole. */
+:is(.doc-content, .alert-block, .spoiler-body)
+  > :is(h2, h3, h4, h5, h6, hr, pre, table, .alert-block, .shot-trio, .shot-side, .shot-video-sound, .tree-view, .spoiler)
+  + :is(p, ul, ol):is(
+    :last-child,
+    :has(+ :is(h2, h3, h4, h5, h6, hr, pre, table, .alert-block, .shot-trio, .shot-side, .shot-video-sound, .tree-view, .spoiler))
+  ) {
+  column-span: all;
+  max-width: 46rem;
+}
+
+/* ——— Markdown content ——— */
+
+.doc-content > *:first-child {
+  margin-top: 0;
+}
+
+.doc-content h2 {
+  margin: 2.75rem 0 1.1rem;
+  padding-top: .9rem;
+  border-top: 3px solid var(--text);
+  font-family: var(--font-display);
+  font-size: clamp(1.9rem, 4vw, 2.9rem);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -.012em;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+  color: var(--text);
+  scroll-margin-top: 1rem;
+}
+
+/* The masthead or an hr already draws the line above. */
+.doc-content > h2:first-child,
+.doc-content hr + h2 {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.doc-content h3 {
+  margin: 1.75rem 0 .75rem;
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  font-style: italic;
+  font-weight: 700;
+  line-height: 1.15;
+  text-wrap: balance;
+  color: var(--text);
+  scroll-margin-top: 1rem;
+}
+
+.doc-content :is(h4, h5, h6) {
+  margin: 1.25rem 0 .5rem;
+  font-family: var(--font-body);
+  font-size: .82rem;
+  font-weight: 700;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.doc-content :is(h2, h3) + :is(h4, h5, h6) {
+  margin-top: 0;
+}
+
+.doc-content p {
+  margin: 0 0 .9rem;
+  text-align: justify;
+  hyphens: auto;
+  overflow-wrap: break-word;
+  color: var(--text-soft);
+}
+
+/* Justifying would stretch the spaces inside code. */
+.doc-content p:has(> code) {
+  text-align: start;
+}
+
+/* An image in a paragraph leaves an empty one behind it. */
+.doc-content p:empty {
+  display: none;
+}
+
+.doc-content ul,
+.doc-content ol {
+  margin: 0 0 1.1rem;
+  padding-left: 1.3rem;
+  color: var(--text-soft);
+}
+
+.doc-content ol {
+  padding-left: 1.6rem;
+}
+
+.doc-content p:has(+ ul),
+.doc-content p:has(+ ol) {
+  margin-bottom: .35rem;
+  break-after: avoid;
+}
+
+.doc-content li {
+  margin-bottom: .3rem;
+  overflow-wrap: break-word;
+}
+
+.doc-content li > :is(ul, ol) {
+  margin: .3rem 0 .4rem;
+}
+
+.doc-content ul > li::marker {
+  color: var(--text);
+}
+
+.doc-content ol > li::marker {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.doc-content strong {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.doc-content .dim {
+  color: var(--dim);
+}
+
+.doc-content a {
+  color: var(--cyan);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.doc-content a:hover {
+  color: var(--text);
+}
+
+/* A pull quote */
+.doc-content blockquote {
+  margin: 1.25rem 0;
+  padding: .85rem .5rem;
+  border-top: 3px solid var(--text);
+  border-bottom: 1px solid var(--text);
+  break-inside: avoid;
+}
+
+.doc-content blockquote p {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-style: italic;
+  line-height: 1.35;
+  text-align: center;
+  hyphens: manual;
+  color: var(--text);
+}
+
+.doc-content blockquote p + p {
+  margin-top: .6rem;
+}
+
+.doc-content table {
+  width: 100%;
+  margin: 1.15rem 0 1.4rem;
+  border-collapse: collapse;
+  border-top: 3px solid var(--text);
+  border-bottom: 1px solid var(--text);
+  font-size: .93rem;
+  color: var(--text-soft);
+}
+
+.doc-content :is(th, td) {
+  padding: .45rem .7rem;
+  border-bottom: var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.doc-content :is(th, td)[align="center"] {
+  text-align: center;
+}
+
+.doc-content :is(th, td)[align="right"] {
+  text-align: right;
+}
+
+.doc-content th {
+  border-bottom: 1px solid var(--text);
+  color: var(--text);
+}
+
+.doc-content hr {
+  margin: 2.25rem 0 1.25rem;
+  border: 0;
+  border-top: 3px solid var(--text);
+  height: 0;
+}
+
+/* ——— Alert sections ({alert} on ## / ###) ——— */
+
+.doc-content .alert-block {
+  margin: 1.5rem 0 2rem;
+  padding: 1rem 1.15rem;
+  border: 1px solid var(--red);
+  border-top-width: 5px;
+  background: var(--red-panel);
+  column-rule-color: var(--red-line);
+}
+
+.doc-content .alert-block > :is(h2, h3) {
+  margin: 0 0 .75rem;
+  padding: 0;
+  border: 0;
+  color: var(--red);
+}
+
+.doc-content .alert-block > *:last-child {
+  margin-bottom: 0;
+}
+
+.doc-content .alert-block :is(p, li, strong) {
+  color: var(--red-soft);
+}
+
+.doc-content .alert-block li::marker {
+  color: var(--red);
+}
+
+.doc-content .alert-block .dim {
+  color: #985c50;
+}
+
+.doc-content .alert-block blockquote {
+  border-color: var(--red);
+}
+
+/* ——— Code ——— */
+
+.doc-content code {
+  padding: .05em .3em;
+  background: var(--panel-2);
+  font-family: var(--font-mono);
+  font-size: .85em;
+  hyphens: manual;
+  color: var(--text);
+}
+
+.doc-content pre {
+  margin: 1rem 0 1.25rem;
+  padding: .85rem 1rem;
+  overflow-x: auto;
+  border: var(--border);
+  background: var(--panel);
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-bright) transparent;
+  line-height: 1.5;
+  color: var(--text-soft);
+}
+
+.doc-content pre code {
+  padding: 0;
+  background: none;
+  color: inherit;
+}
+
+.copy-block {
+  position: relative;
+}
+
+.copy-block pre {
+  padding-right: 3.5rem;
+}
+
+.copy-btn {
+  position: absolute;
+  top: 50%;
+  right: .6rem;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  padding: .35rem;
+  border: var(--border-bright);
+  background: var(--panel-raised);
+  color: var(--text-soft);
+  line-height: 0;
+  cursor: pointer;
+}
+
+.copy-btn:hover,
+.copy-btn:focus-visible,
+.copy-btn.is-copied {
+  border-color: var(--epic);
+  background: var(--epic);
+  color: var(--on-accent);
+}
+
+/* ——— Screenshots / figures ——— */
+
+.doc-content figure.shot {
+  margin: 0 0 1.25rem;
+  break-inside: avoid;
+}
+
+.doc-content figure.shot img {
+  display: block;
+  width: 100%;
+  max-height: 28rem;
+  object-fit: cover;
+  object-position: top center;
+  border: var(--border-bright);
+  background: var(--panel-raised);
+  cursor: zoom-in;
+}
+
+.doc-content figure.shot video.shot-video {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: min(70vh, 36rem);
+  margin: 0 auto;
+  object-fit: contain;
+  border: var(--border-bright);
+  background: var(--panel-raised);
+  cursor: pointer;
+}
+
+.doc-content :is(.shot, .shot-trio-item, .shot-side-media) :is(img, video.shot-video):hover {
+  border-color: var(--text);
+}
+
+.doc-content video.shot-video.is-paused {
+  outline: 2px dashed var(--gold);
+  outline-offset: 2px;
+}
+
+.doc-content figure.shot figcaption {
+  margin-top: .4rem;
+  padding-bottom: .4rem;
+  border-bottom: var(--border);
+  font-size: .85rem;
+  font-style: italic;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.doc-content p > img {
+  display: block;
+  max-width: 100%;
+  margin: 1.25rem 0;
+  border: var(--border-bright);
+  cursor: zoom-in;
+}
+
+/* ——— Comparison trio (Setup / Now / Should) ——— */
+
+.doc-content .shot-trio {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.25rem;
+  margin: 1.25rem 0 1.6rem;
+  padding: 1rem 0;
+  border-top: 1px solid var(--text);
+  border-bottom: 1px solid var(--text);
+}
+
+.doc-content .shot-trio[data-cols="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.doc-content .shot-trio[data-cols="4"] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.doc-content .shot-trio-item {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.doc-content .shot-trio-item img,
+.doc-content .shot-trio-item video.shot-video {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 100%;
+  object-fit: contain;
+  object-position: top center;
+  border: var(--border-bright);
+  background: var(--panel-raised);
+}
+
+.doc-content .shot-trio-item img {
+  cursor: zoom-in;
+}
+
+.doc-content .shot-trio-item video.shot-video {
+  cursor: pointer;
+}
+
+.doc-content .shot-trio-item figcaption {
+  display: flex;
+  flex-direction: column;
+  gap: .15rem;
+  margin-top: .5rem;
+}
+
+.doc-content .shot-trio-label {
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--text);
+}
+
+/* {color} on trio / side items: --item-color is set inline by mane-md.js */
+.doc-content .has-color .shot-trio-label {
+  color: var(--item-color);
+}
+
+.doc-content .shot-trio-item.has-color {
+  padding-top: .5rem;
+  border-top: 4px solid var(--item-color);
+}
+
+.doc-content .shot-trio-desc {
+  font-size: .87rem;
+  font-style: italic;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+/* ——— Vertical tree (:::tree) ——— */
+
+.doc-content .tree-view {
+  margin: 1.25rem 0 1.6rem;
+  padding: 1.1rem .5rem 1.2rem;
+  overflow-x: auto;
+  border-top: 1px solid var(--text);
+  border-bottom: 1px solid var(--text);
+}
+
+.doc-content .tree-view .tree-level {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  flex-wrap: nowrap;
+  gap: 0;
+  list-style: none;
+  margin: 0;
+  padding: 1.1rem 0 0;
+  position: relative;
+}
+
+.doc-content .tree-view > .tree-level {
+  padding-top: 0;
+}
+
+.doc-content .tree-view .tree-node {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+  margin: 0;
+  padding: 1.1rem .4rem 0;
+  text-align: center;
+}
+
+.doc-content .tree-view .tree-node::marker {
+  content: none;
+}
+
+.doc-content .tree-view > .tree-level > .tree-node {
+  padding-top: 0;
+}
+
+/* Vertical stub into each child */
+.doc-content .tree-view .tree-node::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 0;
+  height: 1.1rem;
+  border-left: var(--border-bright);
+}
+
+.doc-content .tree-view > .tree-level > .tree-node::before {
+  display: none;
+}
+
+/* Horizontal bar across siblings — full width on middles, half on ends */
+.doc-content .tree-view .tree-node::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  border-top: var(--border-bright);
+}
+
+.doc-content .tree-view .tree-node:first-child::after {
+  left: 50%;
+}
+
+.doc-content .tree-view .tree-node:last-child::after {
+  right: 50%;
+}
+
+.doc-content .tree-view .tree-node:only-child::after {
+  display: none;
+}
+
+/* Drop line from parent card to children row */
+.doc-content .tree-view .tree-node > .tree-level::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 0;
+  height: 1.1rem;
+  border-left: var(--border-bright);
+}
+
+.doc-content .tree-card {
+  position: relative;
+  z-index: 1;
+  min-width: 4.5rem;
+  max-width: 12rem;
+  padding: .35rem .7rem;
+  border: var(--border-bright);
+  background: var(--panel-raised);
+  font-size: .9rem;
+  line-height: 1.3;
+  color: var(--text);
+}
+
+.doc-content .tree-card.has-color {
+  border-color: var(--item-color);
+  color: var(--item-color);
+}
+
+.doc-content .tree-card strong {
+  color: inherit;
+}
+
+/* ——— Spoiler / collapse (:::spoiler) ——— */
+
+.doc-content details.spoiler {
+  margin: 1.25rem 0 1.6rem;
+  border: var(--border-bright);
+  background: var(--panel);
+}
+
+.doc-content .spoiler-summary {
+  display: flex;
+  align-items: baseline;
+  gap: .6rem;
+  padding: .6rem .9rem;
+  list-style: none;
+  cursor: pointer;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--text);
+  user-select: none;
+}
+
+.doc-content .spoiler-summary::-webkit-details-marker {
+  display: none;
+}
+
+.doc-content .spoiler-summary::marker {
+  content: "";
+}
+
+.doc-content .spoiler-summary::before {
+  content: "+";
+  flex-shrink: 0;
+  width: .7em;
+  text-align: center;
+}
+
+.doc-content details.spoiler[open] > .spoiler-summary::before {
+  content: "−";
+}
+
+.doc-content .spoiler-summary:hover {
+  background: var(--panel-2);
+}
+
+.doc-content .spoiler-body {
+  margin: 0 .9rem;
+  padding: .85rem 0;
+  border-top: 1px solid var(--text);
+}
+
+.doc-content .spoiler-body > *:first-child {
+  margin-top: 0;
+}
+
+.doc-content .spoiler-body > *:last-child {
+  margin-bottom: 0;
+}
+
+/* ——— Sound video (:::video) ——— */
+
+.doc-content .shot-video-sound {
+  margin: 1.25rem 0 1.6rem;
+  padding: 1rem 0;
+  border-top: 1px solid var(--text);
+  border-bottom: 1px solid var(--text);
+}
+
+.doc-content .shot-video-sound video.shot-video-sound-el {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: min(70vh, 36rem);
+  border: var(--border-bright);
+  background: #000;
+}
+
+.doc-content .shot-video-sound-player {
+  position: relative;
+}
+
+/* Start button: covers the whole video, the circle and the triangle are drawn in its middle. */
+.doc-content .shot-video-sound-play {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.doc-content .shot-video-sound-play::before,
+.doc-content .shot-video-sound-play::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.doc-content .shot-video-sound-play::before {
+  width: 4rem;
+  height: 4rem;
+  border: 2px solid rgba(255, 255, 255, .7);
+  border-radius: 50%;
+  background: rgba(32, 32, 32, .7);
+}
+
+.doc-content .shot-video-sound-play:hover::before {
+  border-color: #fff;
+  background: rgba(32, 32, 32, .9);
+}
+
+/* A third of the width, not a half: the triangle's center of mass sits in the circle's center. */
+.doc-content .shot-video-sound-play::after {
+  width: 1.3rem;
+  height: 1.5rem;
+  background: #fff;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+  transform: translate(-33.333%, -50%);
+}
+
+.doc-content .shot-video-sound figcaption {
+  display: flex;
+  flex-direction: column;
+  gap: .3rem;
+  margin-top: .6rem;
+}
+
+.doc-content .shot-video-sound-body > *:first-child {
+  margin-top: 0;
+}
+
+.doc-content .shot-video-sound-body > *:last-child {
+  margin-bottom: 0;
+}
+
+/* ——— Side shot (vertical screenshot + text) ——— */
+
+.doc-content .shot-side {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  gap: 1rem 1.5rem;
+  margin: 1.25rem 0 1.6rem;
+  padding: 1rem 0;
+  border-top: 1px solid var(--text);
+  border-bottom: 1px solid var(--text);
+}
+
+.doc-content .shot-side.has-color {
+  border-top: 4px solid var(--item-color);
+}
+
+.doc-content .shot-side-media {
+  margin: 0;
+  flex: 0 1 auto;
+  max-width: min(22rem, 42%);
+  min-width: 0;
+  line-height: 0;
+}
+
+.doc-content .shot-side-media img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: min(70vh, 28rem);
+  object-fit: contain;
+  object-position: top center;
+  border: var(--border-bright);
+  background: var(--panel-raised);
+  cursor: zoom-in;
+}
+
+.doc-content .shot-side-media video.shot-video {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: min(70vh, 28rem);
+  object-fit: fill;
+  border: var(--border-bright);
+  background: var(--panel-raised);
+  cursor: pointer;
+}
+
+.doc-content .shot-side-text {
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 44rem;
+}
+
+.doc-content .shot-side-text > .shot-trio-label {
+  font-size: 1.5rem;
+}
+
+.doc-content .shot-side-body > *:first-child {
+  margin-top: 0;
+}
+
+.doc-content .shot-side-body > *:last-child {
+  margin-bottom: 0;
+}
+
+@media (max-width: 720px) {
+  .doc-content .shot-trio,
+  .doc-content .shot-trio[data-cols="2"],
+  .doc-content .shot-trio[data-cols="4"] {
+    grid-template-columns: 1fr;
+  }
+
+  .doc-content table {
+    display: block;
+    overflow-x: auto;
+  }
+
+  .doc-content .shot-side {
+    flex-direction: column;
+  }
+
+  .doc-content .shot-side-media {
+    align-self: center;
+    max-width: 100%;
+  }
+
+  .doc-content .shot-side-text {
+    flex: 1 1 auto;
+    width: 100%;
+  }
+
+  .doc-content .shot-side-media video.shot-video {
+    width: min(22rem, 100%);
+  }
+}
+
+.doc-footer {
+  margin-top: 3rem;
+  padding-top: .9rem;
+  border-top: var(--rule-double);
+  font-size: .85rem;
+  font-style: italic;
+  text-align: center;
+  color: var(--muted);
+}
+
+.doc-footer a {
+  color: var(--cyan);
+  text-underline-offset: 3px;
+}
+
+.doc-footer strong {
+  color: var(--text);
+}
+
+/* ——— Lightbox ——— */
+
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 2rem;
+  background: rgba(29, 23, 13, .92);
+  cursor: zoom-out;
+}
+
+.lightbox[hidden] {
+  display: none;
+}
+
+.lightbox img {
+  max-width: min(96vw, 1100px);
+  max-height: 82vh;
+  object-fit: contain;
+  border: .5rem solid var(--panel-raised);
+  background: var(--panel-raised);
+  cursor: default;
+}
+
+.lightbox-caption {
+  position: absolute;
+  bottom: 1.25rem;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  max-width: 90%;
+  color: var(--on-accent);
+  font-size: .9rem;
+  font-style: italic;
+  text-align: center;
+}
+
+.lightbox-close {
+  position: absolute;
+  top: 1rem;
+  right: 1.25rem;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: var(--border-bright);
+  background: var(--panel-raised);
+  color: var(--text);
+  font-size: 0;
+  cursor: pointer;
+}
+
+/* The cross is drawn: the "×" glyph sits off center, differently in every font. */
+.lightbox-close::before,
+.lightbox-close::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 1rem;
+  height: 0;
+  margin: auto;
+  border-top: 2px solid currentColor;
+  transform: rotate(45deg);
+}
+
+.lightbox-close::after {
+  transform: rotate(-45deg);
+}
+
+.lightbox-close:hover {
+  background: var(--red);
+  border-color: var(--red);
+  color: var(--on-accent);
+}
+
+/* ——— Mobile TOC ——— */
+
+.toc-toggle {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .page-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .toc-panel {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 50;
+    width: min(18.5rem, 88vw);
+    height: 100vh;
+    transform: translateX(-105%);
+    transition: transform .2s ease-out;
+    border-right: var(--border-bright);
+  }
+
+  .toc-panel.is-open {
+    transform: translateX(0);
+  }
+
+  .toc-toggle {
+    display: flex;
+    position: fixed;
+    bottom: 1.25rem;
+    right: 1.25rem;
+    z-index: 60;
+    align-items: center;
+    gap: .4rem;
+    padding: .5rem .9rem;
+    border: 1px solid var(--epic);
+    background: var(--panel-raised);
+    color: var(--epic);
+    font-family: var(--font-body);
+    font-size: .95rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  /* Centered by the capitals, as in the list. Trimming needs a block, not a flex box. */
+  @supports (text-box: trim-both cap alphabetic) {
+    .toc-toggle {
+      display: block;
+      padding-block: calc(.5rem + .3em);
+      line-height: 1.35;
+      text-box: trim-both cap alphabetic;
+    }
+
+    .toc-toggle span {
+      margin-right: .15rem;
+    }
+  }
+
+  .toc-toggle:hover {
+    background: var(--epic);
+    color: var(--on-accent);
+  }
+
+  .toc-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    background: rgba(29, 23, 13, .6);
+  }
+
+  .toc-overlay.is-visible {
+    display: block;
+  }
+
+  .main-rail {
+    max-width: none;
+    padding-top: 1.5rem;
+    box-shadow: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
