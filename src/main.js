@@ -14,7 +14,19 @@ const FILTERS = [
   { name: "Mane MarkDown", extensions: ["md", "markdown"] },
   { name: "All files", extensions: ["*"] },
 ];
-const NEW_DOCUMENT = "---\ntitle: Untitled\n---\n\n## First section\n\n";
+/* Every frontmatter field mane-md knows, with sample values. */
+const NEW_DOCUMENT = `---
+title: Untitled
+kicker: Kicker
+lede: Intro
+meta: Draft
+note: Note
+footer: Footer
+---
+
+## First section
+
+`;
 const MIN_RENDER_GAP = 16;
 const MAX_RENDER_GAP = 200;
 const REVEAL_DELAY = 200;
