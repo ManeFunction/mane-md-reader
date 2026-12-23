@@ -3,7 +3,7 @@
  * Copyright (c) 2026 Ilia Petrov-Komotskii (Mane Function). MIT License.
  *
  * Renders a *.mane.md file into a page: GitHub-flavored Markdown (via marked) plus
- * :::trio, :::side, :::tree, :::spoiler, :::video [{loop}] blocks, {{dim}} text,
+ * :::row, :::side, :::tree, :::spoiler, :::video [{loop}] blocks, {{dim}} text,
  * {color} tokens and "## {alert} Title" headings. The full syntax is in docs/syntax.md.
  *
  * Browser: <script src="mane-md.js" data-src="content.mane.md"></script> renders the
@@ -155,7 +155,7 @@
 
   /* ——— Code protection ———
    * Fenced code blocks and inline code spans are swapped for placeholders before
-   * any Mane MarkDown syntax is processed, so examples like `:::trio` or `{{dim}}`
+   * any Mane MarkDown syntax is processed, so examples like `:::row` or `{{dim}}`
    * inside code stay literal. Everything that hands text to marked goes through
    * renderMarkdown / renderInline / plainText, which put the code back.
    */
@@ -327,7 +327,7 @@
      * after the name and the body (still code-protected) and returns HTML, or null.
      */
     const BLOCKS = {
-      trio: trioBlock,
+      row: rowBlock,
       side: sideBlock,
       tree: treeBlock,
       spoiler: spoilerBlock,
@@ -384,7 +384,7 @@
     }
 
     function labelSpan(label) {
-      return label ? `<span class="shot-trio-label">${escapeHtml(label)}</span>` : "";
+      return label ? `<span class="shot-row-label">${escapeHtml(label)}</span>` : "";
     }
 
     /** Text after the block name may only hold {options} from `known`. */
@@ -539,7 +539,7 @@
     /**
      * Comparison row, 1–4 items, one per line: Label | path | optional description
      *
-     * :::trio
+     * :::row
      * Setup | images/a.png | Short description
      * Problem | images/b.png | How it works now
      * Solution | images/c.png | How it should work {#7cf29a}
@@ -548,8 +548,8 @@
      * Optional color at the end of the line: {name} or {#hex}. Without one, labels
      * starting with Setup / Problem / Solution (and synonyms) get gold / red / green.
      */
-    function trioBlock(text, body) {
-      blockOptions(text, NO_OPTIONS, "trio");
+    function rowBlock(text, body) {
+      blockOptions(text, NO_OPTIONS, "row");
       const items = [];
 
       body.split("\n").forEach((rawLine) => {
@@ -574,13 +574,13 @@
           figureCounter += 1;
           const caption = [item.label, item.desc].filter(Boolean).join(" — ");
           const descHtml = item.desc
-            ? `<span class="shot-trio-desc">${escapeHtml(item.desc)}</span>`
+            ? `<span class="shot-row-desc">${escapeHtml(item.desc)}</span>`
             : "";
-          return `<figure class="shot-trio-item${colorAttrs(item.color)}>${mediaElement(item.src, caption || item.label || "Screenshot", caption)}<figcaption>${labelSpan(item.label)}${descHtml}</figcaption></figure>`;
+          return `<figure class="shot-row-item${colorAttrs(item.color)}>${mediaElement(item.src, caption || item.label || "Screenshot", caption)}<figcaption>${labelSpan(item.label)}${descHtml}</figcaption></figure>`;
         })
         .join("");
 
-      return `<div class="shot-trio" data-cols="${cols}">${figures}</div>`;
+      return `<div class="shot-row" data-cols="${cols}">${figures}</div>`;
     }
 
     /** "Label | path" → { label, src }, or null when the line has another shape. */
@@ -645,7 +645,7 @@
   }
 
   /* ——— Colors ———
-   * {name}  → var(--color-name), declared in the "Mane MarkDown palette" in terminal.css.
+   * {name}  → var(--color-name), declared in the "Mane MarkDown palette" in paper.css.
    * {#hex}  → used as is (#rgb, #rgba, #rrggbb, #rrggbbaa).
    * The token goes at the end of the item line. Unknown names are ignored with a console warning.
    */
@@ -677,7 +677,7 @@
     return isImagePath(path) || isVideoPath(path);
   }
 
-  /** Shared <img> / <video> for markdown, :::side, and :::trio. */
+  /** Shared <img> / <video> for markdown, :::side, and :::row. */
   function mediaElement(src, alt, caption) {
     const safeSrc = escapeAttr(src);
     const safeAlt = escapeAttr(alt || "");
