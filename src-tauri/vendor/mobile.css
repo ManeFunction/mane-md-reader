@@ -1067,7 +1067,7 @@ body::before {
 }
 
 .doc-content .spoiler-body {
-  padding: 0 1rem 1rem;
+  padding: 0 1rem .65rem;
   border-top: 1px solid var(--line);
 }
 

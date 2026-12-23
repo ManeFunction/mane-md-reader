@@ -943,7 +943,7 @@ body {
 }
 
 .doc-content .spoiler-body {
-  padding: 0 .85rem .85rem;
+  padding: 0 .85rem .55rem;
   border-top: 1px dashed var(--line);
 }
 
