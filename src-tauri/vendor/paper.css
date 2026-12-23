@@ -866,6 +866,14 @@ body {
   color: var(--text);
 }
 
+/* Some fonts sit high or low in their line: center by the capitals, whichever font is used. */
+@supports (text-box: trim-both cap alphabetic) {
+  .doc-content .tree-card {
+    padding-block: calc(.35rem + .3em);
+    text-box: trim-both cap alphabetic;
+  }
+}
+
 .doc-content .tree-card.has-color {
   border-color: var(--item-color);
   color: var(--item-color);

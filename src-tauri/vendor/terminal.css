@@ -804,6 +804,14 @@ body {
   line-height: 1.3;
 }
 
+/* Some fonts sit high or low in their line: center by the capitals, whichever font is used. */
+@supports (text-box: trim-both cap alphabetic) {
+  .doc-content .tree-card {
+    padding-block: calc(.3rem + .32em);
+    text-box: trim-both cap alphabetic;
+  }
+}
+
 .doc-content .tree-card.has-color {
   border-color: color-mix(in srgb, var(--item-color) 55%, var(--line));
   color: var(--item-color);
