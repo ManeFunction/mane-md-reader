@@ -375,6 +375,7 @@
 
       if (!videos.length) return;
 
+      const onScreen = new Set();
       const tryPlay = (video) => {
         if (video.dataset.userPaused === "1") return;
         const play = video.play();
@@ -386,6 +387,13 @@
         video.setAttribute("playsinline", "");
         video.muted = true;
         video.loop = true;
+        // WebKitGTK takes over the mute state of the system's audio stream, and the system
+        // may restore it as "not muted": then the video would play with sound until a reload.
+        video.addEventListener("volumechange", () => {
+          if (video.muted) return;
+          video.muted = true;
+          if (onScreen.has(video)) tryPlay(video); // unmuted without a click, it was paused
+        });
 
         const applyRatio = () => {
           if (!video.videoWidth || !video.videoHeight) return;
@@ -412,11 +420,13 @@
           entries.forEach((entry) => {
             const video = entry.target;
             if (entry.isIntersecting) {
+              onScreen.add(video);
               tryPlay(video);
               if (video.dataset.userPaused !== "1") {
                 video.classList.remove("is-paused");
               }
             } else {
+              onScreen.delete(video);
               video.pause();
               video.dataset.userPaused = "0";
               video.classList.remove("is-paused");

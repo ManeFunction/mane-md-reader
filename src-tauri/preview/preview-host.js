@@ -107,30 +107,111 @@
   /* WebKitGTK's media player can't read custom schemes such as mmd://, only http(s)
      and blob: URLs. On Linux, videos and audio are fetched here and played from blobs:
      a new player waits without a src until its file is fetched, then a fresh one takes its place.
-     Each file is read once per preview page: it loads again after opening a file in another folder. */
+     Each file is read once per preview page: it loads again after opening a file in another folder.
+     Muted autoplay videos get a copy without sound: WebKitGTK opens an audio stream even for
+     a muted video, and the system can unmute that stream on its own. */
   const NEEDS_BLOBS = /Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent);
-  const blobUrls = new Map(); // absolute URL -> blob URL
-  const loading = new Map(); // absolute URL -> Promise<boolean>
+  const blobUrls = new Map(); // blobKey -> blob URL
+  const loading = new Map(); // blobKey -> Promise<boolean>
+  const blobKey = (url, silent) => (silent ? `silent ${url}` : url);
 
-  function fetchBlob(url) {
-    if (!loading.has(url)) {
+  /** The same video with its audio tracks hidden from the player; only their type codes change,
+      so nothing in the file moves. Formats other than MP4/MOV and WebM come back as they are. */
+  async function withoutAudio(blob) {
+    const read = async (from, to) => new DataView(await blob.slice(from, to).arrayBuffer());
+    const patched = (at, view) =>
+      new Blob([blob.slice(0, at), view, blob.slice(at + view.byteLength)], { type: blob.type });
+    const head = await read(0, 4);
+    if (head.byteLength < 4) return blob;
+
+    if (head.getUint32(0) === 0x1a45dfa3) {
+      const EBML_HEAD = 12; // the longest element header: 4 bytes of id, 8 of size
+      const element = (view, at) => {
+        const idLength = Math.clz32(view.getUint8(at)) - 23;
+        const sizeLength = Math.clz32(view.getUint8(at + idLength)) - 23;
+        let id = 0;
+        for (let i = 0; i < idLength; i += 1) id = id * 256 + view.getUint8(at + i);
+        let size = view.getUint8(at + idLength) & (0xff >> sizeLength);
+        for (let i = 1; i < sizeLength; i += 1) size = size * 256 + view.getUint8(at + idLength + i);
+        return { id, body: at + idLength + sizeLength, size };
+      };
+      for (let at = 0; at < blob.size; ) {
+        const { id, body, size } = element(await read(at, at + EBML_HEAD), 0);
+        const start = at + body;
+        if (id === 0x1654ae6b) {
+          const tracks = await read(start, start + size);
+          for (let pos = 0; pos < tracks.byteLength; ) {
+            const entry = element(tracks, pos);
+            const end = entry.body + entry.size;
+            for (let field = entry.body; entry.id === 0xae && field < end; ) {
+              const { id: name, body: value, size: length } = element(tracks, field);
+              if (name === 0x83 && tracks.getUint8(value + length - 1) === 2) tracks.setUint8(pos, 0xec); // Void
+              field = value + length;
+            }
+            pos = end;
+          }
+          return patched(start, tracks);
+        }
+        at = id === 0x18538067 ? start : start + size; // Segment: look inside
+      }
+      return blob;
+    }
+
+    const code = (view, at) => String.fromCharCode(...[0, 1, 2, 3].map((i) => view.getUint8(at + i)));
+    const box = (view, at, end) => {
+      const short = view.getUint32(at);
+      const size = short === 1 ? Number(view.getBigUint64(at + 8)) : short || end - at;
+      if (size < 8) throw new Error("broken MP4 box");
+      return { type: code(view, at + 4), size, body: at + (short === 1 ? 16 : 8) };
+    };
+    const isAudio = (view, from, to) => {
+      for (let at = from; at + 8 <= to; ) {
+        const { type, size, body } = box(view, at, to);
+        if (type === "hdlr") return code(view, body + 8) === "soun";
+        if (type === "mdia") return isAudio(view, body, at + size);
+        at += size;
+      }
+      return false;
+    };
+    for (let at = 0; at + 16 <= blob.size; ) {
+      const { type, size } = box(await read(at, at + 16), 0, blob.size - at);
+      if (type === "moov") {
+        const moov = await read(at, at + size);
+        for (let pos = box(moov, 0, size).body; pos + 8 <= size; ) {
+          const child = box(moov, pos, size);
+          if (child.type === "trak" && isAudio(moov, child.body, pos + child.size)) {
+            moov.setUint32(pos + 4, 0x66726565); // "free"
+          }
+          pos += child.size;
+        }
+        return patched(at, moov);
+      }
+      at += size;
+    }
+    return blob;
+  }
+
+  function fetchBlob(url, silent) {
+    const key = blobKey(url, silent);
+    if (!loading.has(key)) {
       const load = realFetch(url, { cache: "no-store" })
         .then((res) => {
           if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
           return res.blob();
         })
+        .then((blob) => (silent ? withoutAudio(blob).catch(() => blob) : blob)) // a broken file: the player decides
         .then((blob) => {
-          blobUrls.set(url, URL.createObjectURL(blob));
+          blobUrls.set(key, URL.createObjectURL(blob));
           return true;
         })
         .catch((err) => {
           console.error(err);
           return false;
         })
-        .finally(() => loading.delete(url));
-      loading.set(url, load);
+        .finally(() => loading.delete(key));
+      loading.set(key, load);
     }
-    return loading.get(url);
+    return loading.get(key);
   }
 
   const unescapeAttr = (value) =>
@@ -147,7 +228,8 @@
         return whole;
       }
       if (/^(data|https?|blob):/i.test(url)) return whole;
-      return blobUrls.has(url) ? `${before}src="${blobUrls.get(url)}"` : `${before}data-mmd-src="${src}"`;
+      const key = blobKey(url, /\sclass="(?:[^"]*\s)?shot-video[\s"]/.test(before));
+      return blobUrls.has(key) ? `${before}src="${blobUrls.get(key)}"` : `${before}data-mmd-src="${src}"`;
     });
   }
 
@@ -386,7 +468,8 @@
     const urls = [el, ...el.querySelectorAll("source")]
       .filter((node) => node.dataset.mmdSrc)
       .map((node) => new URL(node.dataset.mmdSrc, document.baseURI).href);
-    Promise.all(urls.map(fetchBlob)).then((results) => {
+    const silent = el.classList.contains("shot-video");
+    Promise.all(urls.map((url) => fetchBlob(url, silent))).then((results) => {
       if (!el.isConnected) return;
       if (!results.some(Boolean)) {
         broken.add(el);
