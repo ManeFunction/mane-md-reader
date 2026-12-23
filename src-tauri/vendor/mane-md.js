@@ -483,7 +483,7 @@
         const { text: label, color } = takeColor(match[3]);
         const node = {
           text: label,
-          color: color || inferColor(plainText(label)),
+          color,
           children: [],
         };
 
@@ -524,11 +524,10 @@
       const parts = splitHead(body);
       if (!parts) return null;
 
-      const { text: headText, color: explicitColor } = takeColor(parts.head);
+      const { text: headText, color } = takeColor(parts.head);
       const head = parseLabelPath(headText, isMediaPath);
       if (!head) return null;
 
-      const color = explicitColor || inferColor(head.label);
       figureCounter += 1;
       const caption = head.label || "Screenshot";
       const textInner = parts.rest ? renderFragment(parts.rest) : "";
@@ -541,12 +540,11 @@
      *
      * :::row
      * Setup | images/a.png | Short description
-     * Problem | images/b.png | How it works now
+     * Problem | images/b.png | How it works now {red}
      * Solution | images/c.png | How it should work {#7cf29a}
      * :::
      *
-     * Optional color at the end of the line: {name} or {#hex}. Without one, labels
-     * starting with Setup / Problem / Solution (and synonyms) get gold / red / green.
+     * Optional color at the end of the line: {name} or {#hex}.
      */
     function rowBlock(text, body) {
       blockOptions(text, NO_OPTIONS, "row");
@@ -560,7 +558,7 @@
         const label = plainText(parts[0]);
         items.push({
           label,
-          color: color || inferColor(label),
+          color,
           src: plainText(parts[1]),
           desc: plainText(parts.slice(2).join(" | ")),
         });
@@ -607,16 +605,6 @@
         return null;
       }
       return `var(--color-${name})`;
-    }
-
-    /** Default colors from label wording, used only when no {color} is given. */
-    function inferColor(label) {
-      const t = (label || "").toLowerCase();
-      let name = null;
-      if (/^(now|current|today|problem|bad)\b/.test(t) || /\bnow\b/.test(t)) name = "red";
-      else if (/^(should|goal|better|ideal|fixed|good|solution)\b/.test(t) || /should/.test(t)) name = "green";
-      else if (/^(setup|before|context|start)\b/.test(t)) name = "gold";
-      return name ? resolveColor(name) : null;
     }
 
     return {
